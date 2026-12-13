@@ -2,6 +2,10 @@
 const privatePcLabels = {
   en: {
     error: "Request denied or unavailable.",
+    activity: {"active":"Active","playing":"Playing","held":"In use (manual)","grace":"Recent playback","idle":"Idle","locked":"Locked","unknown":"Unknown","offline":"Offline","suspending":"Suspending","resuming":"Resuming","shutting_down":"Shutting down or restarting"},
+    publish: "Share activity with Home Assistant",
+    unpublish: "Stop sharing activity",
+    warning: "Activity, playback status, screen and power states will be visible to Home Assistant users and may be recorded in history. Titles stay private. Continue?",
     title: "Private PCs",
     user: "Your user ID",
     pair: "Pair a PC",
@@ -22,6 +26,10 @@ const privatePcLabels = {
   },
   es: {
     error: "Solicitud denegada o no disponible.",
+    activity: {"active":"Activo","playing":"Reproduciendo","held":"En uso (manual)","grace":"Reproducción reciente","idle":"Inactivo","locked":"Bloqueado","unknown":"Desconocido","offline":"Sin conexión","suspending":"Entrando en suspensión","resuming":"Reanudando","shutting_down":"Apagando o reiniciando"},
+    publish: "Compartir actividad con Home Assistant",
+    unpublish: "Dejar de compartir actividad",
+    warning: "Los usuarios de Home Assistant podrán ver la actividad, la reproducción y los estados de pantalla y energía. Pueden quedar en el historial. Los títulos seguirán siendo privados. ¿Continuar?",
     title: "PC privados",
     user: "Tu ID de usuario",
     pair: "Vincular un PC",
@@ -144,7 +152,7 @@ class PrivatePcCard extends HTMLElement {
       if (generation !== this.generation) return;
       clearTimeout(this.expiry);
       this.expiry = setTimeout(() => this.reset(), 5500);
-      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants]));
+      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared]));
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
@@ -156,6 +164,11 @@ class PrivatePcCard extends HTMLElement {
         status.textContent = value.available
           ? [value.window, value.media].filter(Boolean).join(" · ") || this.labels.connected
           : this.labels.offline;
+        if (value.grants && value.activity) {
+          const state = ["awake", "unknown"].includes(value.power) ? value.activity : value.power;
+          const label = this.labels.activity[state] || this.labels.activity.unknown;
+          status.textContent = value.available ? label + " · " + status.textContent : label;
+        }
         controls.hidden = !value.available;
       }
     } catch {
@@ -178,6 +191,13 @@ class PrivatePcCard extends HTMLElement {
       });
     }
     if (!value.grants) return;
+    if (typeof value.shared === "boolean") {
+      this.button(section, value.shared ? this.labels.unpublish : this.labels.publish, () => {
+        if (value.shared || confirm(this.labels.warning)) {
+          return this.call("sharing", { device, shared: !value.shared });
+        }
+      });
+    }
     const details = this.node(section, "details");
     this.node(details, "summary", this.labels.manage);
     for (const [recipient, rights] of Object.entries(value.grants)) {

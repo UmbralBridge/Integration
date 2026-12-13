@@ -8,6 +8,22 @@ from time import monotonic
 RIGHTS = ("window", "media", "play_pause", "lock")
 COMMANDS = ("play_pause", "lock")
 LIFETIME = 8
+ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
+POWER = ("awake", "suspending", "resuming", "shutting_down")
+DISPLAY = ("on", "off", "dimmed", "unknown")
+OFFLINE = ("offline", "unknown", "unknown")
+
+
+def sensor_values(values):
+    """Expose only the validated coarse states to automations and Recorder."""
+    if values is None:
+        return None, {}
+    activity, power, display = values
+    state = activity if power in ("awake", "unknown") else power
+    in_use = None
+    if power == "awake" and activity != "unknown":
+        in_use = activity not in ("idle", "locked")
+    return state, {"in_use": in_use, "power_state": power, "monitor_power_state": display}
 
 
 class PrivateAccess:
@@ -18,6 +34,27 @@ class PrivateAccess:
         self.codes = {}
         self.live = {}
         self.pending = {}
+        self.activity = {}
+        self.on_activity = None
+
+    def update_activity(self, device, values):
+        previous = self.activity.get(device)
+        if previous:
+            previous[1].cancel()
+        timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device)
+        self.activity[device] = (values, timer)
+        if not previous or previous[0] != values:
+            self.notify(device)
+
+    def drop_activity(self, device):
+        previous = self.activity.pop(device, None)
+        if previous:
+            previous[1].cancel()
+            self.notify(device)
+
+    def notify(self, device):
+        if self.on_activity and self.devices.get(device, {}).get("shared"):
+            self.on_activity(device, self.activity.get(device, (OFFLINE,))[0])
 
     def start(self, user):
         now = monotonic()
@@ -72,6 +109,8 @@ class PrivateAccess:
         result.update(available=bool(values), rights=list(rights))
         pc = self.devices[device]
         if user == pc["owner"]:
+            result["shared"] = pc.get("shared", False)
+            result["activity"], result["power"], result["display"] = self.activity.get(device, (OFFLINE,))[0]
             result["grants"] = {key: list(value) for key, value in pc["grants"].items()}
         return result
 
@@ -115,7 +154,7 @@ async def handle_private(hass, access, store, user, msg):
     device = msg["device"]
     if op != "pair" and device not in access.devices:
         raise PermissionError
-    if op in ("pair", "grant", "forget"):
+    if op in ("pair", "grant", "forget", "sharing"):
         # Publish the new policy only after the write succeeds.
         staged = PrivateAccess(deepcopy(access.devices))
         if op == "pair":
@@ -125,6 +164,10 @@ async def handle_private(hass, access, store, user, msg):
             staged.pair(user, device, msg["code"])
             if not await active(staged.devices[device]["owner"]):
                 raise PermissionError
+        elif op == "sharing":
+            if access.devices[device]["owner"] != user or type(msg["shared"]) is not bool:
+                raise PermissionError
+            staged.devices[device]["shared"] = msg["shared"]
         elif op == "grant":
             if access.devices[device]["owner"] != user:
                 raise PermissionError
@@ -136,13 +179,21 @@ async def handle_private(hass, access, store, user, msg):
                 raise PermissionError
             del staged.devices[device]
         await store.async_save(staged.devices)
+        was_shared = access.devices.get(device, {}).get("shared")
         access.devices = staged.devices
+        if op == "forget":
+            access.drop_activity(device)
+        if op == "sharing" and msg["shared"]:
+            access.notify(device)
+        elif op in ("sharing", "forget") and was_shared and access.on_activity:
+            access.on_activity(device, None)
         access.clear(device)
         return {}
 
     pc = access.devices[device]
     if not await active(pc["owner"]):
         access.clear(device)
+        access.drop_activity(device)
         raise PermissionError
     if op == "report":
         if user != pc["agent"] or account.is_admin:
@@ -150,8 +201,20 @@ async def handle_private(hass, access, store, user, msg):
         pending = access.pending.get(device)
         if pending and not await active(pending[0]):
             access.pending.pop(device, None)
-        action = access.report(user, device, msg["unlocked"], msg.get("window", ""), msg.get("media", ""))
-        if msg["unlocked"]:
+        activity = msg.get("activity", "unknown")
+        power = msg.get("power", "awake")
+        display = msg.get("display", "unknown")
+        if activity not in ACTIVITY or power not in POWER or display not in DISPLAY:
+            raise PermissionError
+        if power != "awake" or activity == "locked":
+            unlocked = False
+        else:
+            unlocked = msg["unlocked"]
+        if not unlocked and activity != "locked":
+            activity = "unknown"
+        access.update_activity(device, (activity, power, display))
+        action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""))
+        if unlocked:
             def expire():
                 if access.live.get(device, (0,))[0] <= monotonic():
                     access.clear(device)

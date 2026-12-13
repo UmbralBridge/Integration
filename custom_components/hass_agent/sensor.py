@@ -7,6 +7,7 @@ import logging
 import math
 from dataclasses import replace
 from datetime import datetime
+from hashlib import sha256
 from typing import Any
 
 from homeassistant.components.mqtt.models import ReceiveMessage
@@ -32,9 +33,52 @@ from homeassistant.helpers.translation import async_get_translations
 
 from .const import DOMAIN, SIGNAL_SENSORS_UPDATED
 from .entity import HassAgentAvailableEntity, async_get_agent_device
+from .private_access import sensor_values
 from .sensor_keys import with_current_sensor_keys
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    """Expose only coarse activity explicitly shared by each PC owner."""
+    if not discovery_info or not discovery_info.get("private_activity"):
+        return
+    from .private_ws import KEY
+
+    access, _, _ = hass.data[KEY]
+    sensors = {}
+
+    @callback
+    def update(device, values):
+        if device in sensors:
+            sensors[device].update_values(values)
+        elif values is not None:
+            sensors[device] = PrivateActivitySensor(device, values)
+            async_add_entities([sensors[device]])
+
+    access.on_activity = update
+    for device in access.devices:
+        access.notify(device)
+
+
+class PrivateActivitySensor(SensorEntity):
+    """Permission changes clear the state and attributes immediately."""
+
+    _attr_should_poll = False
+    _attr_icon = "mdi:desktop-tower-monitor"
+    _attr_translation_key = "pc_activity"
+
+    def __init__(self, device, values):
+        self._attr_unique_id = f"pc_activity_{sha256(device.encode()).hexdigest()}"
+        self._attr_name = f"PC {device[-8:]} activity"
+        self.update_values(values)
+
+    @callback
+    def update_values(self, values):
+        self._attr_available = values is not None
+        self._attr_native_value, self._attr_extra_state_attributes = sensor_values(values)
+        if self.hass is not None and self.entity_id is not None:
+            self.async_write_ha_state()
 
 
 SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (

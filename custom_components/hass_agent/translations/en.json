@@ -156,6 +156,21 @@
       }
     },
     "sensor": {
+      "pc_activity": {
+        "state": {
+          "active": "Active",
+          "playing": "Playing",
+          "held": "In use (manual)",
+          "grace": "Recent playback",
+          "idle": "Idle",
+          "locked": "Locked",
+          "unknown": "Unknown",
+          "offline": "Offline",
+          "suspending": "Suspending",
+          "resuming": "Resuming",
+          "shutting_down": "Shutting down or restarting"
+        }
+      },
       "cpu_usage": {
         "name": "CPU usage"
       },

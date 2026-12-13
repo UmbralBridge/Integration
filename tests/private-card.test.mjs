@@ -88,3 +88,25 @@ test("a late response cannot restore another account's title", async () => {
   assert.doesNotMatch(card.text(), /Document/);
   card.reset();
 });
+
+test("owner can opt in to sharing activity without sending titles", async () => {
+  const card = new Card();
+  const changes = [];
+  card.hass = { ...owner, language: "es", callWS: async msg => {
+    if (msg.op === "list") return ["pc"];
+    if (msg.op === "read") return { rights: [], grants: {}, shared: false, available: true,
+      activity: "playing", power: "awake", media: "Film" };
+    changes.push(msg);
+  }};
+  await flush();
+  assert.match(card.text(), /Reproduciendo/);
+  const button = card.content.children[0].children.find(el => el.textContent === "Compartir actividad con Home Assistant");
+  globalThis.confirm = () => true;
+  try {
+    await button.onclick();
+    assert.deepEqual(changes, [{ type: "hass_agent/private", op: "sharing", device: "pc", shared: true }]);
+  } finally {
+    delete globalThis.confirm;
+    card.reset();
+  }
+});

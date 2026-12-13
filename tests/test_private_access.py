@@ -38,6 +38,53 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("owner", "grant", recipient="guest", rights=list(rights))
         await self.report()
 
+    def test_sensor_never_infers_shutdown_or_idle_from_missing_data(self):
+        for activity in ("active", "playing", "held", "grace", "idle", "locked", "unknown"):
+            state, attrs = private.sensor_values((activity, "awake", "off"))
+            self.assertEqual(state, activity)
+            expected = None if activity == "unknown" else activity not in ("idle", "locked")
+            self.assertIs(attrs["in_use"], expected)
+        state, attrs = private.sensor_values(private.OFFLINE)
+        self.assertEqual(state, "offline")
+        self.assertIsNone(attrs["in_use"])
+        self.assertEqual(attrs["power_state"], "unknown")
+        self.assertEqual(private.sensor_values(None), (None, {}))
+        for power in ("suspending", "resuming", "shutting_down"):
+            state, attrs = private.sensor_values(("unknown", power, "off"))
+            self.assertEqual(state, power)
+            self.assertIsNone(attrs["in_use"])
+
+    async def test_activity_is_opt_in_and_expires(self):
+        published = []
+        self.access.on_activity = lambda device, values: published.append(values)
+        await self.share("window")
+        await self.call("agent", "report", unlocked=True, activity="playing", media="Film", display="off")
+        self.assertEqual(published, [])
+        self.assertNotIn("activity", await self.call("guest", "read"))
+        for user in ("guest", "admin", "agent"):
+            with self.assertRaises(PermissionError):
+                await self.call(user, "sharing", shared=True)
+        await self.call("owner", "sharing", shared=True)
+        self.assertEqual(published, [("playing", "awake", "off")])
+        await self.call("agent", "report", unlocked=False, activity="locked")
+        self.assertEqual(published[-1], ("locked", "awake", "unknown"))
+        self.assertFalse((await self.call("owner", "read"))["available"])
+        self.access.drop_activity("desktop")
+        self.assertEqual(published[-1], private.OFFLINE)
+        await self.call("owner", "sharing", shared=False)
+        await self.report()
+        self.assertIsNone(published[-1])
+
+    async def test_transition_clears_titles_and_commands(self):
+        await self.call("owner", "request", action="lock")
+        reply = await self.call("agent", "report", unlocked=True, window="Document", power="suspending")
+        self.assertIsNone(reply["action"])
+        result = await self.call("owner", "read")
+        self.assertNotIn("window", result)
+        self.assertEqual(result["power"], "suspending")
+        with self.assertRaises(PermissionError):
+            await self.call("agent", "report", unlocked=True, activity="Film")
+
     async def test_no_admin_override(self):
         self.assertEqual((await self.call("owner", "read"))["window"], "Document")
         for user in ("agent", "guest", "admin"):
