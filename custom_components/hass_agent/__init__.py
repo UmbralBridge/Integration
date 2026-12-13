@@ -33,6 +33,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import service
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.issue_registry import async_delete_issue
@@ -62,6 +63,7 @@ from .const import (
     UPDATE_STATE_STORAGE_KEY,
 )
 from .entity import async_get_agent_device, availability_signal
+from .releases import client_release_url
 from .sensor_keys import async_migrate_renamed_sensor_entities, current_sensor_key
 
 PLATFORMS: list[Platform] = [
@@ -888,8 +890,7 @@ def _announce_update(hass: HomeAssistant, entry: ConfigEntry, state: dict) -> No
             "serial_number": serial,
             "installed_version": _offered_version(state.get("installed_version")),
             "latest_version": latest,
-            # The PC sends it; only a GitHub page is passed on, as on the update entity.
-            "release_url": release_url if isinstance(release_url, str) and release_url.startswith("https://github.com/") else None,
+            "release_url": client_release_url(release_url),
         },
     )
 
@@ -939,6 +940,8 @@ def _apply_update_state(hass: HomeAssistant, entry: ConfigEntry, state: dict) ->
     """Store the agent's update state and create or refresh the update entity."""
     _drop_update_state_retry(hass, entry)
     entry_data = hass.data[DOMAIN][entry.entry_id]
+    if state.get("update_available") is True and not client_release_url(state.get("release_url")):
+        state = {**state, "update_available": False, "remote_install": False, "release_url": None}
     entry_data[UPDATE_STATE_STORAGE_KEY] = state
     _sync_device_version(hass, entry, state)
     _announce_update(hass, entry, state)
@@ -1641,6 +1644,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # The HA API commands for a PC with a user of its own (not an administrator).
     ws_commands.async_register(hass)
     await private_ws.async_register(hass, config)
+    hass.async_create_task(async_load_platform(hass, Platform.UPDATE, DOMAIN, {"fork_releases": True}, config))
 
     def should_route_to_system_service(device_name: str, command: str | None, restart_cancel: bool) -> bool:
         command_name = "restart_cancel" if restart_cancel else command

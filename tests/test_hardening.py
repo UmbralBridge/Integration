@@ -333,7 +333,8 @@ def test_event_names_its_own_device() -> None:
 @pytest.mark.parametrize(
     ("url", "shown"),
     [
-        ("https://github.com/v1k70rk4/HASS.Agent.NET10/releases/tag/v10.9.1", True),
+        ("https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.9.1", True),
+        ("https://github.com/v1k70rk4/HASS.Agent.NET10/releases/tag/v10.9.1", False),
         ("javascript:alert(1)", False),
         ("https://github.com.evil.example/x", False),
         ("http://github.com/x", False),

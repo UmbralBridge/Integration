@@ -11,10 +11,9 @@ Keep the original command and state values in automations. For example, **Bloque
 </p>
 
 <p align="center">
-  <a href="https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/releases/latest"><img src="https://img.shields.io/github/v/release/v1k70rk4/HASS.Agent.NET10-Integration?label=version&color=41bdf5" alt="Version"></a>
-  <img src="https://img.shields.io/badge/Marketplace-Default-41BDF5" alt="Marketplace Default">
+  <a href="https://github.com/genio720/HASS.Agent.NET10-Integration/releases"><img src="https://img.shields.io/github/v/release/genio720/HASS.Agent.NET10-Integration?label=version&color=41bdf5" alt="Fork releases"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.6%2B-41BDF5?logo=homeassistant&logoColor=white" alt="Home Assistant 2026.6+">
-  <a href="https://github.com/v1k70rk4/HASS.Agent.NET10"><img src="https://img.shields.io/badge/Windows%20client-HASS.Agent%20.NET10-0078D4?logo=windows&logoColor=white" alt="Windows client: HASS.Agent .NET10"></a>
+  <a href="https://github.com/genio720/HASS.Agent.NET10/releases">Windows fork releases</a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
   <a href="https://www.bestpractices.dev/projects/15364"><img src="https://www.bestpractices.dev/projects/15364/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/v1k70rk4/HASS.Agent.NET10-Integration"><img src="https://img.shields.io/ossf-scorecard/github.com/v1k70rk4/HASS.Agent.NET10-Integration?label=openssf%20scorecard&style=flat" alt="OpenSSF Scorecard"></a>
@@ -39,7 +38,7 @@ It is the matching Home Assistant side for the modern **HASS.Agent .NET10** Wind
 >
 > If you want to keep using the old HASS.Agent client, switch to the **[`legacy` branch](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/tree/legacy)** of this integration. The legacy branch works with Home Assistant 2026.6+ and the original pre-.NET10 HASS.Agent, but it is **no longer maintained**.
 
-> **Stable:** [10.14.1](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/releases/latest) &nbsp;·&nbsp; [What changed](#changelog) &nbsp;·&nbsp; [Full changelog](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/blob/main/CHANGELOG.md)
+> [Integration fork releases](https://github.com/genio720/HASS.Agent.NET10-Integration/releases) · [Windows fork releases](https://github.com/genio720/HASS.Agent.NET10/releases)
 
 <p align="center"><img src="https://raw.githubusercontent.com/v1k70rk4/HASS.Agent.NET10-Integration/main/images/ha-device.png" width="800" alt="A Windows PC as a device in Home Assistant: media player, audio output select and command buttons"></p>
 
@@ -55,24 +54,12 @@ It is the matching Home Assistant side for the modern **HASS.Agent .NET10** Wind
 | HASS.Agent .NET10 (Windows client) | 10.2.0 (10.9.1+ recommended) |
 | MQTT broker (for MQTT) | Mosquitto or any MQTT 3.1.1+ broker |
 
-This integration is in the **Marketplace** (HACS in Home Assistant before 2026.11), so no custom repository needs to be added. On Home Assistant 2026.6 to 2026.10 install [HACS](https://hacs.xyz) first; from 2026.11 the Marketplace is built in and HACS is not needed.
+### Install and update this fork
 
-The Windows client installs with winget, or with the signed installer from its [Releases](https://github.com/v1k70rk4/HASS.Agent.NET10/releases/latest):
+The **HASS.Agent .NET10 Integration (genio720)** update entity checks this fork for stable releases at startup and every 12 hours, including in private mode. It only reports availability. GitHub receives the public repository request without Home Assistant credentials or PC data. The separate PC update entity reports releases from the Windows fork.
 
-```powershell
-winget install v1k70rk4.HASSAgentNET10
-```
-
-MQTT and the HA API (WebSocket) are equals: both carry every feature, the HA API without a broker and also from away. [Connection Modes](#connection-modes) says which suits what. The Local HTTP API setup supports notifications only.
-
-### Install from the Marketplace
-
-This integration is in the **Marketplace** — no custom repository needed.
-
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=v1k70rk4&repository=HASS.Agent.NET10-Integration&category=integration)
-
-1. Open **Settings → Marketplace** (HACS in the sidebar before 2026.11) and search for **HASS.Agent** — or click the button above.
-2. **Download** the integration.
+1. Once a release exists, add `https://github.com/genio720/HASS.Agent.NET10-Integration` as a custom integration repository in HACS. Select the tagged release explicitly. The default branch tracks upstream and both integrations share the same domain. Use only one installation source.
+2. If installing manually, copy `custom_components/hass_agent` from the selected release into the Home Assistant configuration. For private access also update the [dashboard card](PRIVATE_ACCESS.md) from the same tag. Before the first release, use matching feature branches for testing.
 3. **Restart** Home Assistant.
 4. **Add the integration** — click the button below (or go to **Settings → Devices & services → Add integration → HASS.Agent**):
 

@@ -1,17 +1,19 @@
 """Constants for the HASS.Agent integration."""
 
+from .releases import CLIENT_PAGE, INTEGRATION_REPO
+
 DOMAIN = "hass_agent"
 
 # Oldest HASS.Agent .NET10 client this integration supports. Kept in step with the
 # requirements table in README.md; the client has the mirror image of this check
 # (MinimumIntegrationVersion) for the integration.
 MINIMUM_CLIENT_VERSION = "10.2.0"
-CLIENT_RELEASES_URL = "https://github.com/v1k70rk4/HASS.Agent.NET10/releases/latest"
+CLIENT_RELEASES_URL = CLIENT_PAGE
 # Where a PC still on the original HASS.Agent is sent: the steps of the switch and what
 # carries over, rather than a download page for a different program.
 MIGRATION_GUIDE_URL = "https://hass-agent.com/getting-started/migrating/"
 # Named in the notice through a placeholder: hassfest refuses a URL written into a translation.
-ISSUE_TRACKER_URL = "https://github.com/v1k70rk4/HASS.Agent.NET10/issues"
+ISSUE_TRACKER_URL = f"https://github.com/{INTEGRATION_REPO}/issues"
 
 CONF_ACTION = "action"
 CONF_API_KEY = "api_key"

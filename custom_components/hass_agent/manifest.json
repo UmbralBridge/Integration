@@ -7,7 +7,7 @@
     "media_entertainment"
   ],
   "codeowners": [
-    "@v1k70rk4"
+    "@genio720"
   ],
   "config_flow": true,
   "dependencies": [
@@ -15,10 +15,10 @@
     "mqtt",
     "websocket_api"
   ],
-  "documentation": "https://hass-agent.com/integration/",
+  "documentation": "https://github.com/genio720/HASS.Agent.NET10-Integration/releases",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/issues",
+  "issue_tracker": "https://github.com/genio720/HASS.Agent.NET10-Integration/issues",
   "loggers": ["custom_components.hass_agent"],
   "mqtt": ["hass.agent/devices/#"],
   "version": "10.14.1"

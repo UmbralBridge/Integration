@@ -12,20 +12,59 @@ platform stays out of its way (see __init__).
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
+from aiohttp import ClientError
 from homeassistant.components import mqtt
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, SIGNAL_UPDATE_STATE, UPDATE_STATE_STORAGE_KEY
 from .entity import HassAgentAvailableEntity, async_get_agent_device
+from .releases import INTEGRATION_PAGE, client_release_url, latest_integration
+
+SCAN_INTERVAL = timedelta(hours=12)
+
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    """Register a single integration release monitor, even in private-only mode."""
+    if discovery_info and discovery_info.get("fork_releases"):
+        integration = await async_get_integration(hass, DOMAIN)
+        if integration.version:
+            async_add_entities([IntegrationRelease(str(integration.version))], True)
+
+
+class IntegrationRelease(UpdateEntity):
+    """Notify only. The installation is managed separately by HACS or the user."""
+
+    _attr_name = "HASS.Agent .NET10 Integration (genio720)"
+    _attr_unique_id = "genio720_hass_agent_integration_release"
+    _attr_release_url = INTEGRATION_PAGE
+    _attr_should_poll = True
+    _attr_supported_features = UpdateEntityFeature(0)
+
+    def __init__(self, installed):
+        self._attr_installed_version = installed
+
+    async def async_update(self):
+        """Keep a failed query distinct from a fork without a stable release."""
+        try:
+            self._attr_latest_version, self._attr_release_url = await latest_integration(
+                async_get_clientsession(self.hass), self._attr_installed_version
+            )
+        except (ClientError, TimeoutError, ValueError):
+            self._attr_available = False
+            return
+        self._attr_available = True
 
 
 async def async_setup_entry(
@@ -72,11 +111,10 @@ class HassAgentUpdate(HassAgentAvailableEntity, UpdateEntity):
     def _remote_install(self) -> bool:
         """Whether the PC takes an install asked for from here.
 
-        An agent 10.13.1 or newer says so in its update state: false when its
-        owner set updates to be installed only at the PC (in the Windows app). An older
-        agent sends nothing about it and takes the install.
+        Require a release URL from the Windows fork and respect the PC owner's
+        preference for local installation.
         """
-        return self._state().get("remote_install") is not False
+        return self._state().get("remote_install") is not False and self.release_url is not None
 
     @property
     def supported_features(self) -> UpdateEntityFeature:
@@ -104,8 +142,7 @@ class HassAgentUpdate(HassAgentAvailableEntity, UpdateEntity):
     def release_url(self) -> str | None:
         """Return a link to the release notes."""
         value = self._state().get("release_url")
-        # The PC sends it and the update dialog shows it as a link: GitHub pages only.
-        return value if isinstance(value, str) and value.startswith("https://github.com/") else None
+        return client_release_url(value)
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to state and availability updates."""
