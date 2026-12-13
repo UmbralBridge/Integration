@@ -28,6 +28,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import DOMAIN, SIGNAL_SENSORS_UPDATED
 from .entity import HassAgentAvailableEntity, async_get_agent_device
@@ -333,10 +334,11 @@ async def async_setup_entry(
         return False
 
     standard_sensors = _standard_sensor_descriptors(hass, entry)
+    defaults = await async_get_translations(hass, "en", "entity", {DOMAIN})
 
     async_add_entities(
         [
-            HassAgentSystemSensor(entry.entry_id, entry.unique_id, device, description, standard_sensors.get(description.key))
+            HassAgentSystemSensor(entry.entry_id, entry.unique_id, device, description, standard_sensors[description.key], defaults)
             for description in SENSOR_DESCRIPTIONS
             if description.key in standard_sensors
         ] + [
@@ -418,11 +420,17 @@ class HassAgentSystemSensor(HassAgentAvailableEntity, SensorEntity):
         device: dr.DeviceEntry,
         description: SensorEntityDescription,
         display_name: str,
+        defaults: dict[str, str] | None = None,
     ) -> None:
         """Initialize the sensor."""
         self._entry_id = entry_id
-        self.entity_description = replace(description, translation_key=None)
-        self._attr_name = display_name
+        # Let HA translate stock labels. Keep explicit names supplied by the PC.
+        key = f"component.{DOMAIN}.entity.sensor.{description.translation_key}.name"
+        if defaults and defaults.get(key) == display_name:
+            self.entity_description = description
+        else:
+            self.entity_description = replace(description, translation_key=None)
+            self._attr_name = display_name
         self._device_name = device.name
         self._topic_id = unique_id
         self._attr_unique_id = f"sensor_{unique_id}_{description.key}"

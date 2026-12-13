@@ -17,6 +17,38 @@ globalThis.document = { hidden: false, createElement: () => new Element() };
 await import("../private-pc-card.js");
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test("Spanish labels keep English commands and follow a live language change", async () => {
+  const card = new Card();
+  const calls = [];
+  const ha = {
+    connection: {}, user: { id: "owner" }, language: "es-CL",
+    callWS: async msg => {
+      calls.push(msg);
+      if (msg.op === "list") return ["pc"];
+      if (msg.op === "read") return { rights: ["lock", "play_pause"], available: true, grants: {} };
+    }
+  };
+  card.hass = ha;
+  await flush();
+  assert.match(card.text(), /Gestionar acceso/);
+  assert.match(card.text(), /Reproducir o pausar/);
+  assert.doesNotMatch(card.text(), /play_pause/);
+  const lock = card.fields.get("pc").controls.children.find(node => node.textContent === "Bloquear el PC");
+  globalThis.confirm = () => true;
+  try {
+    await lock.onclick();
+    assert.deepEqual(calls.find(msg => msg.op === "request"),
+      { type: "hass_agent/private", op: "request", device: "pc", action: "lock" });
+    card.hass = { ...ha, language: "en" };
+    await flush();
+    assert.match(card.text(), /Manage access/);
+    assert.doesNotMatch(card.text(), /Gestionar acceso/);
+  } finally {
+    delete globalThis.confirm;
+    card.reset();
+  }
+});
 const owner = {
   connection: {}, user: { id: "owner" },
   callWS: async ({ op }) => op === "list" ? ["pc"] : { rights: ["window"], available: true, window: "Document" }

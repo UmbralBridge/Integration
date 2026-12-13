@@ -44,6 +44,11 @@ def _cases():
     ]
 
 
+def test_spanish_covers_all_english_keys() -> None:
+    """Keep commands, state values and form fields identical across both catalogs."""
+    assert _load("es").keys() == _load("en").keys()
+
+
 @pytest.mark.parametrize("language,key", _cases())
 def test_placeholders_match_english(language: str, key: str) -> None:
     """Every translated string must use the same placeholders as the English one."""

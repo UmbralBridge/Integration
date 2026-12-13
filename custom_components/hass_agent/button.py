@@ -13,6 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import DOMAIN, SIGNAL_BUTTONS_UPDATED
 from .entity import async_get_agent_device, availability_signal
@@ -98,9 +99,10 @@ async def async_setup_entry(
 
     command_signature = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("button_commands", ())
     commands = _command_descriptors(command_signature)
+    defaults = await async_get_translations(hass, "en", "entity", {DOMAIN})
 
     entities: list[ButtonEntity] = [
-        HassAgentCommandButton(entry.entry_id, entry.unique_id, device, description, commands[description.key])
+        HassAgentCommandButton(entry.entry_id, entry.unique_id, device, description, commands[description.key], defaults)
         for description in BUTTON_DESCRIPTIONS
         if description.key in commands
     ]
@@ -343,13 +345,19 @@ class HassAgentCommandButton(ButtonEntity):
         device: dr.DeviceEntry,
         description: ButtonEntityDescription,
         command_info: tuple[str, str | None],
+        defaults: dict[str, str] | None = None,
     ) -> None:
         """Initialize the button."""
         self._entry_id = entry_id
         self._serial_number = unique_id
-        self.entity_description = replace(description, translation_key=None)
         display_name, comment = command_info
-        self._attr_name = display_name
+        # Let HA translate stock labels. Keep explicit names supplied by the PC.
+        key = f"component.{DOMAIN}.entity.button.{description.translation_key}.name"
+        if defaults and defaults.get(key) == display_name:
+            self.entity_description = description
+        else:
+            self.entity_description = replace(description, translation_key=None)
+            self._attr_name = display_name
         self._comment = comment
         self._attr_unique_id = f"button_{unique_id}_{description.key}"
         self._attr_device_info = DeviceInfo(

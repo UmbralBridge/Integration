@@ -1,9 +1,55 @@
 // No private values in card configuration, HTML markup or persistent browser storage.
+const privatePcLabels = {
+  en: {
+    error: "Request denied or unavailable.",
+    title: "Private PCs",
+    user: "Your user ID",
+    pair: "Pair a PC",
+    hint: "Enter the code on your own PC within two minutes.",
+    connected: "Connected",
+    offline: "Locked or offline",
+    play_pause: "Play / pause",
+    lock: "Lock PC",
+    confirmLock: "Lock this PC?",
+    manage: "Manage access",
+    revoke: "Revoke all",
+    recipient: "Recipient user ID",
+    replace: "Replace permissions",
+    unpair: "Unpair",
+    confirmUnpair: "Remove this PC and all its permissions?",
+    window: "Window title",
+    media: "Media title",
+  },
+  es: {
+    error: "Solicitud denegada o no disponible.",
+    title: "PC privados",
+    user: "Tu ID de usuario",
+    pair: "Vincular un PC",
+    hint: "Introduce el código en tu PC antes de que pasen dos minutos.",
+    connected: "Conectado",
+    offline: "Bloqueado o sin conexión",
+    play_pause: "Reproducir o pausar",
+    lock: "Bloquear el PC",
+    confirmLock: "¿Quieres bloquear este PC?",
+    manage: "Gestionar acceso",
+    revoke: "Revocar todos los permisos",
+    recipient: "ID del usuario destinatario",
+    replace: "Reemplazar permisos",
+    unpair: "Desvincular",
+    confirmUnpair: "¿Quieres desvincular este PC y revocar todos sus permisos?",
+    window: "Título de la ventana",
+    media: "Título multimedia",
+  },
+};
+
 class PrivatePcCard extends HTMLElement {
   setConfig() {}
 
   set hass(value) {
-    if (this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id) {
+    const locale = value.language || value.locale?.language || value.config?.language || "en";
+    const labels = /^es(?:[-_]|$)/i.test(locale) ? privatePcLabels.es : privatePcLabels.en;
+    if (this.labels !== labels || this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id) {
+      this.labels = labels;
       this.reset();
       this.ha = value;
       if (this.isConnected) this.refresh();
@@ -63,7 +109,7 @@ class PrivatePcCard extends HTMLElement {
           await this.refresh();
         }
       } catch {
-        if (generation === this.generation) this.message.textContent = "Request denied or unavailable.";
+        if (generation === this.generation) this.message.textContent = this.labels.error;
       } finally {
         button.disabled = false;
       }
@@ -73,16 +119,16 @@ class PrivatePcCard extends HTMLElement {
   build() {
     const card = this.node(this, "ha-card");
     card.style.cssText = "padding:16px;overflow-wrap:anywhere;display:block";
-    this.node(card, "h2", "Private PCs");
-    this.node(card, "div", "Your user ID · " + this.ha.user.id);
+    this.node(card, "h2", this.labels.title);
+    this.node(card, "div", this.labels.user + " · " + this.ha.user.id);
     const output = this.node(card, "code");
-    this.button(card, "Pair a PC", async () => {
+    this.button(card, this.labels.pair, async () => {
       const { code } = await this.call("start");
       output.textContent = code;
       clearTimeout(this.codeTimer);
       this.codeTimer = setTimeout(() => { output.textContent = ""; }, 120000);
     });
-    this.node(card, "small", "Enter the code on your own PC within two minutes.");
+    this.node(card, "small", this.labels.hint);
     this.message = this.node(card, "div");
     this.content = this.node(card, "div");
   }
@@ -108,8 +154,8 @@ class PrivatePcCard extends HTMLElement {
       for (const [device, value] of rows) {
         const { status, controls } = this.fields.get(device);
         status.textContent = value.available
-          ? [value.window, value.media].filter(Boolean).join(" · ") || "Connected"
-          : "Locked or offline";
+          ? [value.window, value.media].filter(Boolean).join(" · ") || this.labels.connected
+          : this.labels.offline;
         controls.hidden = !value.available;
       }
     } catch {
@@ -125,35 +171,35 @@ class PrivatePcCard extends HTMLElement {
     const status = this.node(section, "p");
     const controls = this.node(section, "div");
     this.fields.set(device, { status, controls });
-    for (const [action, text] of [["play_pause", "Play / pause"], ["lock", "Lock PC"]]) {
+    for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
       if (value.rights.includes(action)) this.button(controls, text, () => {
-        if (action === "lock" && !confirm("Lock this PC?")) return;
+        if (action === "lock" && !confirm(this.labels.confirmLock)) return;
         return this.call("request", { device, action });
       });
     }
     if (!value.grants) return;
     const details = this.node(section, "details");
-    this.node(details, "summary", "Manage access");
+    this.node(details, "summary", this.labels.manage);
     for (const [recipient, rights] of Object.entries(value.grants)) {
-      const row = this.node(details, "div", recipient + " · " + rights.join(", "));
-      this.button(row, "Revoke all", () => this.call("grant", { device, recipient, rights: [] }));
+      const row = this.node(details, "div", recipient + " · " + rights.map(right => this.labels[right] || right).join(", "));
+      this.button(row, this.labels.revoke, () => this.call("grant", { device, recipient, rights: [] }));
     }
     const input = this.node(details, "input");
-    input.placeholder = "Recipient user ID";
+    input.placeholder = this.labels.recipient;
     const boxes = [];
     for (const right of value.rights) {
-      const label = this.node(details, "label", right);
+      const label = this.node(details, "label", this.labels[right] || right);
       const box = this.node(label, "input");
       box.type = "checkbox";
       box.value = right;
       boxes.push(box);
     }
-    this.button(details, "Replace permissions", () => {
+    this.button(details, this.labels.replace, () => {
       const rights = boxes.filter(box => box.checked).map(box => box.value);
       return this.call("grant", { device, recipient: input.value.trim(), rights });
     });
-    this.button(details, "Unpair", () => {
-      if (confirm("Remove this PC and all its permissions?")) return this.call("forget", { device });
+    this.button(details, this.labels.unpair, () => {
+      if (confirm(this.labels.confirmUnpair)) return this.call("forget", { device });
     });
   }
 }

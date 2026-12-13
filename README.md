@@ -1,5 +1,11 @@
 See [Private access](PRIVATE_ACCESS.md) for the optional Windows client and dashboard card in this fork.
 
+### English and Spanish
+
+The private card follows the signed-in user's Home Assistant interface language, including regional Spanish variants. Other languages fall back to English on the card. Home Assistant handles the integration's standard translations. Default entity names can follow the system language, while names explicitly supplied by the PC or changed in the entity registry take precedence. Leave the Windows client's Home Assistant labels in English for automatic translation of the built-in names.
+
+Keep the original command and state values in automations. For example, **Bloquear el PC** sends `lock`, and the monitor's **Encendido** and **Apagado** states are still `on` and `off`.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/v1k70rk4/HASS.Agent.NET10-Integration/refs/heads/main/custom_components/hass_agent/brand/logo%402x.png" alt="HASS.Agent Logo">
 </p>

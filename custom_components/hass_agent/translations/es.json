@@ -1,0 +1,519 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Añadir dispositivo HASS.Agent",
+        "description": "Los PC que usan MQTT se detectan automáticamente. Una vez añadido el primer dispositivo, también se detectan los demás PC que usan la API de Home Assistant. Elige un método de conexión manual.",
+        "menu_options": {
+          "ha_api_info": "API de Home Assistant (WebSocket)",
+          "local_api": "API HTTP local (solo notificaciones)"
+        }
+      },
+      "confirm": {
+        "title": "Confirmar",
+        "description": "¿Quieres iniciar la configuración?"
+      },
+      "local_api": {
+        "title": "API HTTP local de HASS.Agent .NET10",
+        "description": "Se añadirá el dispositivo a Home Assistant mediante la API HTTP local. Esta conexión solo admite notificaciones. Para usar todas las funciones, elige MQTT o la API de Home Assistant.",
+        "data": {
+          "host": "Servidor",
+          "port": "Puerto",
+          "ssl": "Usar SSL",
+          "api_key": "Clave de API (en los ajustes generales del agente)"
+        }
+      },
+      "ha_api_info": {
+        "title": "Conectar mediante la API de Home Assistant",
+        "description": "Comprueba que HASS.Agent .NET10 esté en ejecución en el PC y que la conexión seleccionada sea **HA API**.\n\nAbre la aplicación, ve a **Danger Zone** y pulsa **Republish discovery**, o reinicia la aplicación.\n\nA continuación, pulsa **Enviar** aquí para añadir el PC."
+      },
+      "switch_to_mqtt": {
+        "title": "Cambiar a MQTT",
+        "description": "**{current}** está configurado mediante la API de Home Assistant o la API HTTP local y ahora se anuncia por MQTT como **{name}**. ¿Quieres cambiar a MQTT?\n\nHazlo solo si activaste MQTT personalmente en la aplicación de Windows. Cualquiera que pueda publicar en tu servidor MQTT puede enviar un anuncio de este tipo."
+      },
+      "approve_user": {
+        "title": "Autorizar a un usuario de Home Assistant",
+        "description": "**{name}** quiere conectarse con la cuenta de Home Assistant **{user}**, que no tiene permisos de administrador. ¿Quieres autorizarla?\n\nHazlo solo si creaste personalmente el token de ese usuario para este PC. Cualquiera que tenga un token puede hacerse pasar por un PC."
+      },
+      "confirm_user": {
+        "title": "Añadir un PC con su propia cuenta de Home Assistant",
+        "description": "**{name}** solicita conectarse con la cuenta de Home Assistant **{user}**, que no tiene permisos de administrador. ¿Quieres añadir este PC?\n\nHazlo solo si creaste personalmente el token de ese usuario para este PC. Cualquiera que tenga un token puede hacerse pasar por un PC."
+      }
+    },
+    "error": {
+      "cannot_connect": "No se pudo conectar",
+      "no_discovery": "Aún no se ha detectado ningún PC. En la aplicación de Windows, abre **Danger Zone**, pulsa **Republish discovery** y vuelve a intentarlo."
+    },
+    "abort": {
+      "already_configured": "El dispositivo ya está configurado.",
+      "legacy_client": "Este PC usa el cliente original de HASS.Agent, incompatible con esta integración. Para cambiar a HASS.Agent .NET10, consulta el aviso en Ajustes → Reparaciones.",
+      "switched_to_mqtt": "El PC ahora usa MQTT.",
+      "not_supported": "El mensaje está incompleto o no procede de un cliente HASS.Agent .NET10.",
+      "user_approved": "El PC ya puede conectarse como {user}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "default_notification_title": "Título predeterminado de las notificaciones. Escribe un espacio para desactivarlo.",
+          "media_player_power": "Permitir encender y apagar el PC desde el reproductor multimedia",
+          "media_player_service_state": "Mostrar el reproductor como no disponible si solo responde el servicio de Windows",
+          "media_player_turn_on_script": "Script al encender desde el reproductor multimedia",
+          "media_player_turn_off": "Acción al apagar desde el reproductor multimedia",
+          "media_player_turn_off_script": "Script al apagar desde el reproductor multimedia"
+        },
+        "data_description": {
+          "media_player_power": "Cuando la aplicación no está en ejecución, el reproductor muestra el PC como apagado y permite encenderlo y apagarlo. Cada acción activa un disparador de dispositivo para tus automatizaciones («Se solicitó el encendido» o «Se solicitó el apagado») y ejecuta el script seleccionado, si lo hay. Puedes encender el PC mediante Wake on LAN o un enchufe inteligente.",
+          "media_player_service_state": "Si el servicio de Windows sigue respondiendo, el PC está encendido y solo se cerró la aplicación. En ese caso, el reproductor figura como no disponible. Sin el servicio, el reproductor no puede distinguir ambas situaciones y figura como apagado.",
+          "media_player_turn_on_script": "Recibe las variables serial_number, device_id y entity_id.",
+          "media_player_turn_off": "Elige el script de abajo o un comando que ejecutará el PC. El apagado espera 60 segundos, igual que al pulsar el botón. Debes habilitar el comando en la aplicación de Windows.",
+          "media_player_turn_off_script": "Se ejecuta si eliges Script como acción de apagado. Recibe las mismas variables que el script de encendido."
+        },
+        "title": "Configurar HASS.Agent .NET10"
+      }
+    },
+    "error": {
+      "turn_off_script_required": "Elige el script que se ejecutará al apagar."
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "notifications_mqtt": "Al pulsar una acción específica de una notificación (MQTT)",
+      "notifications_event": "Al pulsar una acción específica de una notificación (evento)",
+      "turn_on": "Se solicitó el encendido (reproductor multimedia)",
+      "turn_off": "Se solicitó el apagado (reproductor multimedia)",
+      "update_available": "Hay una nueva versión de HASS.Agent disponible"
+    }
+  },
+  "entity": {
+    "event": {
+      "notification_action": {
+        "name": "Acciones de notificación"
+      },
+      "hotkey": {
+        "name": "Atajos de teclado"
+      }
+    },
+    "select": {
+      "audio_output": {
+        "name": "Salida de audio"
+      },
+      "audio_input": {
+        "name": "Entrada de audio"
+      }
+    },
+    "light": {
+      "display": {
+        "name": "Pantalla"
+      }
+    },
+    "button": {
+      "update_check": {
+        "name": "Buscar actualizaciones"
+      },
+      "lock": {
+        "name": "Bloquear el PC"
+      },
+      "sleep": {
+        "name": "Suspender"
+      },
+      "hibernate": {
+        "name": "Hibernar"
+      },
+      "logoff": {
+        "name": "Cerrar sesión"
+      },
+      "monitor_off": {
+        "name": "Apagar monitor"
+      },
+      "volume_up": {
+        "name": "Subir volumen"
+      },
+      "volume_down": {
+        "name": "Bajar volumen"
+      },
+      "toggle_mute": {
+        "name": "Silenciar o activar sonido"
+      },
+      "shutdown": {
+        "name": "Apagar"
+      },
+      "restart": {
+        "name": "Reiniciar"
+      },
+      "restart_cancel": {
+        "name": "Cancelar apagado o reinicio"
+      },
+      "screenshot": {
+        "name": "Tomar captura de pantalla"
+      }
+    },
+    "image": {
+      "screenshot": {
+        "name": "Captura de pantalla"
+      }
+    },
+    "sensor": {
+      "cpu_usage": {
+        "name": "Uso de CPU"
+      },
+      "memory_usage": {
+        "name": "Uso de memoria"
+      },
+      "memory_available": {
+        "name": "Memoria disponible"
+      },
+      "system_drive_free": {
+        "name": "Porcentaje libre en la unidad del sistema"
+      },
+      "system_drive_free_space": {
+        "name": "Espacio libre en la unidad del sistema"
+      },
+      "uptime": {
+        "name": "Tiempo de funcionamiento"
+      },
+      "battery_level": {
+        "name": "Nivel de batería"
+      },
+      "power_status": {
+        "name": "Estado de alimentación",
+        "state": {
+          "plugged_in": "Conectado a la corriente",
+          "charging": "Cargando",
+          "battery": "Con batería"
+        }
+      },
+      "network_address": {
+        "name": "Dirección IP local"
+      },
+      "session_state": {
+        "name": "Estado de la sesión",
+        "state": {
+          "active": "Activa",
+          "connected": "Conectada",
+          "connect_query": "Conexión en curso",
+          "shadow": "Control remoto",
+          "disconnected": "Desconectada",
+          "idle": "Inactiva",
+          "listen": "En espera",
+          "reset": "Reiniciando",
+          "down": "Fuera de servicio",
+          "init": "Iniciando",
+          "none": "Sin sesión"
+        }
+      },
+      "logged_in_user": {
+        "name": "Usuario conectado"
+      },
+      "pending_reboot": {
+        "name": "Reinicio pendiente",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "sleep_blocked": {
+        "name": "Suspensión bloqueada",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "gpu_usage": {
+        "name": "Uso de GPU"
+      },
+      "drive_health": {
+        "name": "Estado de las unidades",
+        "state": {
+          "healthy": "En buen estado",
+          "warning": "Advertencia",
+          "unhealthy": "En mal estado"
+        }
+      },
+      "drive_space": {
+        "name": "Espacio en disco"
+      },
+      "print_jobs": {
+        "name": "Trabajos de impresión"
+      },
+      "boot_time": {
+        "name": "Hora de inicio"
+      },
+      "battery_time_remaining": {
+        "name": "Tiempo de batería restante"
+      },
+      "vpn_connected": {
+        "name": "VPN conectada",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "wifi_ssid": {
+        "name": "Nombre de la red Wi-Fi"
+      },
+      "wifi_signal": {
+        "name": "Intensidad de la señal Wi-Fi"
+      },
+      "logged_in_users": {
+        "name": "Usuarios conectados"
+      },
+      "rdp_sessions": {
+        "name": "Sesiones de escritorio remoto"
+      },
+      "bluetooth_enabled": {
+        "name": "Bluetooth activado",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "windows_update_pending": {
+        "name": "Actualizaciones de Windows pendientes",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "event_log_errors_recent": {
+        "name": "Errores recientes del registro de eventos"
+      },
+      "last_shutdown_reason": {
+        "name": "Motivo del último apagado"
+      },
+      "last_wake_reason": {
+        "name": "Motivo de la última reactivación"
+      },
+      "active_window": {
+        "name": "Ventana activa"
+      },
+      "active_process": {
+        "name": "Proceso activo"
+      },
+      "foreground_app_title": {
+        "name": "Aplicación y ventana en primer plano"
+      },
+      "volume": {
+        "name": "Volumen"
+      },
+      "muted": {
+        "name": "Sonido silenciado",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "monitor_power_state": {
+        "name": "Estado del monitor",
+        "state": {
+          "on": "Encendido",
+          "off": "Apagado",
+          "dimmed": "Atenuado"
+        }
+      },
+      "active_display": {
+        "name": "Pantallas activas"
+      },
+      "idle_time": {
+        "name": "Tiempo de inactividad"
+      },
+      "session_locked": {
+        "name": "Sesión bloqueada",
+        "state": {
+          "on": "Bloqueada",
+          "off": "Desbloqueada"
+        }
+      },
+      "user_present": {
+        "name": "Usuario presente",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "clipboard_text_available": {
+        "name": "Texto en el portapapeles",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "camera_in_use": {
+        "name": "Cámara en uso",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "microphone_in_use": {
+        "name": "Micrófono en uso",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      },
+      "audio_output_device": {
+        "name": "Dispositivo de salida de audio"
+      },
+      "audio_input_device": {
+        "name": "Dispositivo de entrada de audio"
+      },
+      "audio_sessions": {
+        "name": "Sesiones de audio (aplicaciones del mezclador de volumen)"
+      },
+      "microphone_muted": {
+        "name": "Micrófono silenciado",
+        "state": {
+          "on": "Sí",
+          "off": "No"
+        }
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Se cambió el nombre del dispositivo y es necesario reiniciar",
+      "fix_flow": {
+        "step": {
+          "confirm_restart": {
+            "title": "Es necesario reiniciar",
+            "description": "El nombre del dispositivo ha cambiado. Reinicia Home Assistant para volver a cargar el servicio de notificaciones de {name}. Pulsa Enviar para reiniciar ahora."
+          }
+        }
+      }
+    },
+    "legacy_client": {
+      "title": "{name} usa la versión antigua de HASS.Agent",
+      "description": "**{name}** usa HASS.Agent {version}, el cliente original de Windows. Esta integración requiere **HASS.Agent .NET10**, por lo que no se añadió el PC. No se hicieron cambios en el equipo.\n\nTienes dos opciones.\n\n- **Cambiar el PC a HASS.Agent .NET10** (recomendado). Se instala como programa independiente. En **Más información** encontrarás los pasos y los datos que se pueden migrar. Cuando se ejecute el nuevo cliente, desaparecerá este aviso y se volverá a detectar el PC.\n- **Conservar el cliente antiguo por ahora** y volver a la última versión compatible de la integración. En Marketplace (HACS en versiones de Home Assistant anteriores a 2026.11), abre *HASS.Agent .NET10 Integration*, selecciona *Volver a descargar* y elige `v3.0.2`. Esa versión sigue siendo compatible, aunque ya no recibe mantenimiento.\n\nSi tienes problemas con el cambio, consulta el [registro de incidencias]({issue_url})."
+    },
+    "outdated_client": {
+      "title": "{name} necesita una versión más reciente de HASS.Agent .NET10",
+      "description": "**{name}** usa HASS.Agent .NET10 {version}. Esta integración requiere la versión **{minimum}** o posterior. Algunas funciones estarán deshabilitadas hasta que actualices el cliente de Windows. Consulta **Más información**. Este aviso desaparecerá tras la actualización."
+    }
+  },
+  "services": {
+    "send_notification": {
+      "name": "Enviar notificación",
+      "description": "Muestra una notificación en el PC con Windows. Puedes añadir una imagen, botones y campos de texto.",
+      "fields": {
+        "message": {
+          "name": "Mensaje",
+          "description": "Texto de la notificación."
+        },
+        "title": {
+          "name": "Título",
+          "description": "Si lo dejas en blanco, se usará el título predeterminado de las opciones de la integración."
+        },
+        "image": {
+          "name": "Imagen",
+          "description": "Una entidad de cámara o imagen (camera.front_door), una ruta en este Home Assistant (/local/doorbell.jpg) o una dirección web. Requiere el cliente 10.9.0 o posterior."
+        },
+        "actions": {
+          "name": "Botones",
+          "description": "Hasta cinco botones. El evento de acciones de notificación devuelve la acción del botón pulsado."
+        },
+        "inputs": {
+          "name": "Campos de texto",
+          "description": "Hasta cinco campos. El texto se devuelve junto con el botón pulsado, en input, identificado por su id. Requiere el cliente 10.9.0 o posterior."
+        },
+        "style": {
+          "name": "Estilo",
+          "description": "Determina cómo se muestra la notificación. Si se omite, se usa el ajuste del cliente de Windows. Requiere la versión 10.9.0 o posterior."
+        },
+        "duration": {
+          "name": "Duración",
+          "description": "Tiempo en pantalla de 1 a 60 segundos. Windows admite una duración corta y otra larga. Si el valor supera los 10 segundos, se usa la larga."
+        },
+        "data": {
+          "name": "Datos",
+          "description": "Permite enviar los campos anteriores en un solo objeto para mantener la compatibilidad con versiones previas. Los campos enviados por separado tienen prioridad."
+        }
+      }
+    },
+    "execute_command": {
+      "name": "Ejecutar comando del sistema",
+      "description": "Ejecuta un comando en el PC con Windows, como bloquear, suspender o apagar, o cancela un apagado o reinicio pendiente.",
+      "fields": {
+        "device_name": {
+          "name": "Nombre del dispositivo",
+          "description": "Nombre del dispositivo en el cliente de Windows."
+        },
+        "command": {
+          "name": "Comando",
+          "description": "Comando que se ejecutará. Debe estar habilitado en la sección Capabilities del cliente de Windows."
+        },
+        "comment": {
+          "name": "Comentario",
+          "description": "Texto que Windows muestra al usuario conectado al apagar o reiniciar."
+        },
+        "force": {
+          "name": "Forzar",
+          "description": "Apaga o reinicia sin esperar a que se cierren las aplicaciones."
+        },
+        "time": {
+          "name": "Espera",
+          "description": "Segundos de espera antes de iniciar el apagado o el reinicio."
+        },
+        "restart_cancel": {
+          "name": "Cancelar apagado o reinicio",
+          "description": "Cancela un apagado o reinicio pendiente sin ejecutar otro comando."
+        }
+      }
+    },
+    "set_app_volume": {
+      "name": "Ajustar volumen de la aplicación",
+      "description": "Ajusta el volumen de una aplicación o la silencia en el mezclador de Windows. Requiere el cliente 10.9.0 o posterior y el sensor de sesiones de audio activado.",
+      "fields": {
+        "device_name": {
+          "name": "Nombre del dispositivo",
+          "description": "Nombre del dispositivo en el cliente de Windows."
+        },
+        "app": {
+          "name": "Aplicación",
+          "description": "Nombre que figura en el Administrador de tareas, sin .exe (por ejemplo, spotify)."
+        },
+        "volume": {
+          "name": "Volumen",
+          "description": "Volumen en porcentaje."
+        },
+        "muted": {
+          "name": "Silenciada",
+          "description": "Silencia la aplicación o vuelve a activar su sonido."
+        }
+      }
+    }
+  },
+  "selector": {
+    "media_player_turn_off": {
+      "options": {
+        "none": "Ninguna",
+        "script": "Script",
+        "sleep": "Suspender",
+        "hibernate": "Hibernar",
+        "shutdown": "Apagar"
+      }
+    },
+    "notification_style": {
+      "options": {
+        "toast": "Notificación de Windows",
+        "window": "Ventana propia (siempre visible)"
+      }
+    },
+    "system_command": {
+      "options": {
+        "lock": "Bloquear",
+        "sleep": "Suspender",
+        "hibernate": "Hibernar",
+        "logoff": "Cerrar sesión",
+        "monitor_off": "Apagar monitor",
+        "volume_up": "Subir volumen",
+        "volume_down": "Bajar volumen",
+        "toggle_mute": "Silenciar o activar sonido",
+        "shutdown": "Apagar",
+        "restart": "Reiniciar"
+      }
+    }
+  }
+}

@@ -112,11 +112,263 @@
     "button": {
       "update_check": {
         "name": "Check for updates"
+      },
+      "lock": {
+        "name": "Lock computer"
+      },
+      "sleep": {
+        "name": "Sleep"
+      },
+      "hibernate": {
+        "name": "Hibernate"
+      },
+      "logoff": {
+        "name": "Log off"
+      },
+      "monitor_off": {
+        "name": "Turn off monitor"
+      },
+      "volume_up": {
+        "name": "Volume up"
+      },
+      "volume_down": {
+        "name": "Volume down"
+      },
+      "toggle_mute": {
+        "name": "Toggle mute"
+      },
+      "shutdown": {
+        "name": "Shutdown"
+      },
+      "restart": {
+        "name": "Restart"
+      },
+      "restart_cancel": {
+        "name": "Cancel shutdown/restart"
+      },
+      "screenshot": {
+        "name": "Take a screenshot"
       }
     },
     "image": {
       "screenshot": {
         "name": "Screenshot"
+      }
+    },
+    "sensor": {
+      "cpu_usage": {
+        "name": "CPU usage"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "memory_available": {
+        "name": "Available memory"
+      },
+      "system_drive_free": {
+        "name": "System drive free %"
+      },
+      "system_drive_free_space": {
+        "name": "System drive free space"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "battery_level": {
+        "name": "Battery level"
+      },
+      "power_status": {
+        "name": "Power status",
+        "state": {
+          "plugged_in": "Plugged in",
+          "charging": "Charging",
+          "battery": "On battery"
+        }
+      },
+      "network_address": {
+        "name": "LAN IP"
+      },
+      "session_state": {
+        "name": "Session state",
+        "state": {
+          "active": "Active",
+          "connected": "Connected",
+          "connect_query": "Connecting",
+          "shadow": "Remote control",
+          "disconnected": "Disconnected",
+          "idle": "Idle",
+          "listen": "Listening",
+          "reset": "Resetting",
+          "down": "Down",
+          "init": "Starting",
+          "none": "No session"
+        }
+      },
+      "logged_in_user": {
+        "name": "Logged in user"
+      },
+      "pending_reboot": {
+        "name": "Pending reboot",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "sleep_blocked": {
+        "name": "Sleep blocked",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "gpu_usage": {
+        "name": "GPU usage"
+      },
+      "drive_health": {
+        "name": "Drive health",
+        "state": {
+          "healthy": "Healthy",
+          "warning": "Warning",
+          "unhealthy": "Unhealthy"
+        }
+      },
+      "drive_space": {
+        "name": "Drive space"
+      },
+      "print_jobs": {
+        "name": "Print jobs"
+      },
+      "boot_time": {
+        "name": "Boot time"
+      },
+      "battery_time_remaining": {
+        "name": "Battery time remaining"
+      },
+      "vpn_connected": {
+        "name": "VPN connected",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "wifi_ssid": {
+        "name": "Wi-Fi SSID"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal strength"
+      },
+      "logged_in_users": {
+        "name": "Logged in users"
+      },
+      "rdp_sessions": {
+        "name": "RDP sessions"
+      },
+      "bluetooth_enabled": {
+        "name": "Bluetooth enabled",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "windows_update_pending": {
+        "name": "Windows Update pending",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "event_log_errors_recent": {
+        "name": "Recent event log errors"
+      },
+      "last_shutdown_reason": {
+        "name": "Last shutdown reason"
+      },
+      "last_wake_reason": {
+        "name": "Last wake reason"
+      },
+      "active_window": {
+        "name": "Active window"
+      },
+      "active_process": {
+        "name": "Active process"
+      },
+      "foreground_app_title": {
+        "name": "Foreground app & window"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "muted": {
+        "name": "Muted",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "monitor_power_state": {
+        "name": "Monitor power state",
+        "state": {
+          "on": "On",
+          "off": "Off",
+          "dimmed": "Dimmed"
+        }
+      },
+      "active_display": {
+        "name": "Active displays"
+      },
+      "idle_time": {
+        "name": "Idle time"
+      },
+      "session_locked": {
+        "name": "Session locked",
+        "state": {
+          "on": "Locked",
+          "off": "Unlocked"
+        }
+      },
+      "user_present": {
+        "name": "User present",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "clipboard_text_available": {
+        "name": "Clipboard text available",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "camera_in_use": {
+        "name": "Camera in use",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "microphone_in_use": {
+        "name": "Microphone in use",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      },
+      "audio_output_device": {
+        "name": "Audio output device"
+      },
+      "audio_input_device": {
+        "name": "Audio input device"
+      },
+      "audio_sessions": {
+        "name": "Audio sessions (apps in the volume mixer)"
+      },
+      "microphone_muted": {
+        "name": "Microphone muted",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
       }
     }
   },
