@@ -41,7 +41,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import ws_commands
+from . import private_ws, ws_commands
 from .const import (
     CONF_COMMAND,
     CONF_COMMENT,
@@ -1640,6 +1640,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     # The HA API commands for a PC with a user of its own (not an administrator).
     ws_commands.async_register(hass)
+    await private_ws.async_register(hass)
 
     def should_route_to_system_service(device_name: str, command: str | None, restart_cancel: bool) -> bool:
         command_name = "restart_cancel" if restart_cancel else command

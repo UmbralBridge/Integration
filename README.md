@@ -1,3 +1,5 @@
+See [Private access](PRIVATE_ACCESS.md) for the optional Windows client and dashboard card in this fork.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/v1k70rk4/HASS.Agent.NET10-Integration/refs/heads/main/custom_components/hass_agent/brand/logo%402x.png" alt="HASS.Agent Logo">
 </p>
