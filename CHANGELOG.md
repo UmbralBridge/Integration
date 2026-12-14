@@ -2,6 +2,14 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.3
+
+Install this integration first, restart Home Assistant and refresh the dashboard. Existing beta 2 pairings are preserved.
+
+- Choose compact, full or individual views in the card editor. Filter the full view by PC and open owner settings from each PC's gear.
+- Copy the pairing code, view live status and use localized controls and permissions.
+- Show optional rule names from Windows 10.15.0-beta.4 to users with access to each result. Automation attributes keep their numbered keys.
+
 ## 10.15.0-beta.2
 
 Private PC integration for [Windows 10.15.0-beta.2](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.2). Install this integration first, restart Home Assistant and refresh the dashboard. See [Private access](https://github.com/genio720/HASS.Agent.NET10-Integration/blob/v10.15.0-beta.2/PRIVATE_ACCESS.md).
