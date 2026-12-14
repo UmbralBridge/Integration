@@ -9,7 +9,9 @@ from time import monotonic
 COMMANDS = ("play_pause", "lock")
 COARSE = ("activity", "power", "display")
 RULES = tuple(f"rule_{i}" for i in range(1, 5))
-RIGHTS = (*COARSE, "name", "ip", "window", "media", *RULES, *COMMANDS)
+PLAYBACK_FIELDS = ("media_playing", "media_type", "media_counts_as_activity")
+MEDIA_TYPES = ("music", "video", "unknown")
+RIGHTS = (*COARSE, "name", "ip", "window", "media", *PLAYBACK_FIELDS, *RULES, *COMMANDS)
 LIFETIME = 8
 ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
 POWER = ("awake", "suspending", "resuming", "shutting_down")
@@ -196,7 +198,7 @@ class PrivateAccess:
             raise CommandPending
         self.pending[device] = (user, action, monotonic() + 5)
 
-    def report(self, agent, device, unlocked, window, media, rules, names=None, can_toggle=None):
+    def report(self, agent, device, unlocked, window, media, rules, names=None, can_toggle=None, playback=None):
         if device not in self.devices or self.devices[device]["agent"] != agent:
             raise PermissionError
         if not unlocked:
@@ -204,6 +206,8 @@ class PrivateAccess:
             return None
         self.snapshot(device)
         values = {"window": window, "media": media, **rules}
+        if playback:
+            values.update(playback)
         if can_toggle is not None:
             values["can_toggle"] = can_toggle
         if names:
@@ -295,8 +299,13 @@ async def report_status(hass, access, user, device, msg, ip=None):
         for key, name in names.items()
     ):
         raise PermissionError
+    playback = {key: msg[key] for key in PLAYBACK_FIELDS if key in msg}
+    for key, value in playback.items():
+        valid = value in MEDIA_TYPES if key == "media_type" else type(value) is bool
+        if not valid:
+            raise PermissionError
     action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""),
-                           rules, names, msg.get("can_toggle"))
+                           rules, names, msg.get("can_toggle"), playback)
     access.update_activity(device, (activity, power, display), ip)
     if unlocked:
         def expire():

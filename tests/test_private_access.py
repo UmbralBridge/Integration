@@ -38,6 +38,31 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("owner", "grant", recipient="guest", rights=list(rights))
         await self.report()
 
+    async def test_playback_fields_have_independent_grants(self):
+        fields = dict(media_playing=True, media_type="music", media_counts_as_activity=False)
+        published = []
+        self.access.on_activity = lambda _, values: published.append(private.sensor_values(values))
+        await self.call("owner", "sharing", shared=True)
+        await self.call("agent", "report", unlocked=True, activity="idle", **fields)
+        self.assertTrue(fields.keys().isdisjoint(published[-1][1]))
+        for key, value in fields.items():
+            await self.share(key)
+            await self.call("owner", "automation", rights=["activity", key])
+            await self.call("agent", "report", unlocked=True, activity="idle", media="Private", **fields)
+            self.assertEqual(published[-1], ("idle", {"in_use": False, key: value}))
+            guest = await self.call("guest", "read")
+            self.assertEqual(fields.keys() & guest.keys(), {key})
+            self.assertEqual(guest[key], value)
+            self.assertNotIn("media", guest)
+        await self.call("agent", "report", unlocked=False, activity="locked", **fields)
+        self.assertEqual(published[-1], ("locked", {"in_use": False}))
+        self.assertTrue(fields.keys().isdisjoint(await self.call("owner", "read")))
+
+    async def test_invalid_playback_fields(self):
+        for bad in (dict(media_type="Private"), dict(media_playing=1), dict(media_counts_as_activity="false")):
+            with self.assertRaises(PermissionError):
+                await self.call("agent", "report", unlocked=True, **bad)
+
     async def test_cancel_only_revokes_the_current_users_matching_code(self):
         old = (await self.call("owner", "start"))["code"]
         code = (await self.call("owner", "start"))["code"]

@@ -30,7 +30,9 @@ const privatePcLabels = {
     automation: "Automation permissions",
     apply: "Save automation permissions",
     expose: "Selected data may be visible to other Home Assistant users and retained in history and traces. Enabled commands allow automations to control this PC. Continue?",
-    field: { activity: "Activity", name: "PC name", power: "Power", display: "Screen" },
+    field: { activity: "Activity", name: "PC name", power: "Power", display: "Screen",
+      media_playing: "Playing media", media_type: "Media type", media_counts_as_activity: "Playback counts as activity" },
+    mediaTypes: { music: "Music", video: "Video", unknown: "Unknown" },
     rule: "Local rule",
     yes: "Yes", no: "No",
     states: { awake: "Awake", on: "On", off: "Off", dimmed: "Dimmed" },
@@ -79,7 +81,9 @@ const privatePcLabels = {
     automation: "Permisos para automatizaciones",
     apply: "Guardar permisos de automatización",
     expose: "Otros usuarios de Home Assistant podrían ver los datos seleccionados. Pueden quedar en el historial y en las trazas. Los comandos habilitados permiten que las automatizaciones controlen este PC. ¿Continuar?",
-    field: { activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla" },
+    field: { activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
+      media_playing: "Reproducción en curso", media_type: "Tipo de contenido", media_counts_as_activity: "La reproducción cuenta como actividad" },
+    mediaTypes: { music: "Música", video: "Video", unknown: "Desconocido" },
     rule: "Regla local",
     yes: "Sí", no: "No",
     states: { awake: "Encendido", on: "Encendida", off: "Apagada", dimmed: "Atenuada" },
@@ -448,6 +452,8 @@ class PrivatePcCard extends HTMLElement {
       const raw = value[key];
       let text = raw;
       if (["power", "display"].includes(key)) text = this.labels.states[raw] || this.labels.activity[raw];
+      if (key.startsWith("media_")) output.parentElement.hidden = raw == null;
+      if (key === "media_type") text = this.labels.mediaTypes[raw];
       if (typeof raw === "boolean") text = raw ? this.labels.yes : this.labels.no;
       if (key.startsWith("rule_")) output.parentElement.hidden = typeof raw !== "boolean";
       if (output.textContent !== (text || this.labels.missing)) output.textContent = text || this.labels.missing;
@@ -565,7 +571,7 @@ class PrivatePcCard extends HTMLElement {
     const address = value.grants || value.rights.includes("ip") ? this.node(body, "small") : null;
     const grid = this.node(body, "dl");
     const metrics = new Map();
-    for (const key of ["power", "display", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
+    for (const key of ["power", "display", "media_playing", "media_type", "media_counts_as_activity", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
       if (["window", "media"].includes(key)) entry.className = "wide";

@@ -32,6 +32,25 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("music can play while the PC is idle without revealing a title", async () => {
+  const card = new Card();
+  const pc = { rights: ["activity", "media_playing", "media_type", "media_counts_as_activity"],
+    available: true, activity: "idle", media_playing: true, media_type: "music", media_counts_as_activity: false };
+  try {
+    card.hass = { connection: {}, user: { id: "owner" }, language: "es",
+      callWS: async ({op}) => op === "list" ? ["pc"] : pc };
+    await flush();
+    const { metrics } = card.fields.get("pc");
+    assert.equal(metrics.get("media_playing").textContent, "Sí");
+    assert.equal(metrics.get("media_type").textContent, "Música");
+    assert.equal(metrics.get("media_counts_as_activity").textContent, "No");
+    assert.ok(!metrics.has("media"));
+    delete pc.media_type;
+    await card.refresh();
+    assert.ok(metrics.get("media_type").parentElement.hidden);
+  } finally { card.reset(); }
+});
+
 test("media availability and pending status only block the media button", async () => {
   const card = new Card();
   const pc = { rights: ["play_pause", "lock"], available: true, can_toggle: false };

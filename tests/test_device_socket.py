@@ -92,7 +92,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.access.devices = self.store.async_save.call_args.args[0]
         ws, reply = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True,
-                                 "supports_media_status": True})
+                                 "supports_media_status": True, "supports_playback": True})
 
         await ws.send_json(dict(self.report, can_toggle=False))
         self.assertTrue((await ws.receive_json())["success"])
@@ -103,6 +103,18 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await ws.receive_json())["type"], "device_denied")
         _, denied = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(denied["type"], "device_denied")
+
+    async def test_playback_without_counting_as_use(self):
+        ws = await self.pair()
+        fields = dict(media_playing=True, media_type="music", media_counts_as_activity=False)
+        await ws.send_json(dict(self.report, activity="idle", media="", **fields))
+        self.assertTrue((await ws.receive_json())["success"])
+        data = await self.owner_call("read")
+        self.assertEqual({key: data[key] for key in fields}, fields)
+        await ws.send_json(dict(self.report, id=2))
+        self.assertTrue((await ws.receive_json())["success"])
+        self.assertTrue(fields.keys().isdisjoint(await self.owner_call("read")))
+        await ws.close()
 
     async def test_rule_name_is_live_only(self):
         ws = await self.pair()

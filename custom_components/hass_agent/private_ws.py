@@ -13,7 +13,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .private_access import (
-    ACTIVITY, COMMANDS, DISPLAY, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
+    ACTIVITY, COMMANDS, DISPLAY, MEDIA_TYPES, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
     CommandPending, MediaUnavailable, device_report, handle_private, open_device,
 )
 
@@ -39,6 +39,9 @@ REPORT = vol.Schema({
     "window": TITLE,
     "media": TITLE,
     vol.Optional("rules"): {vol.Optional(key): bool for key in RULES},
+    vol.Optional("media_playing"): bool,
+    vol.Optional("media_type"): vol.In(MEDIA_TYPES),
+    vol.Optional("media_counts_as_activity"): bool,
     vol.Optional("can_toggle"): bool,
     vol.Optional("rule_names"): {vol.Optional(key): vol.All(str, vol.Length(min=1, max=64)) for key in RULES},
 }, required=True)
@@ -75,7 +78,8 @@ class DeviceView(HomeAssistantView):
                     del frame
                 async with lock:
                     session, reply = await open_device(self.hass, access, store, hello)
-                await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True})
+                await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True,
+                                    "supports_playback": True})
                 del hello, reply
             finally:
                 self.pending -= 1
