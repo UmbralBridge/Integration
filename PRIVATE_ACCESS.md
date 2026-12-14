@@ -1,6 +1,8 @@
 # Private access (preview)
 
-Use matching privacy branches of the Windows app and this integration on an isolated test instance. No Home Assistant Core installation or live PC has been used to validate this preview.
+Use [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1) with this preview on a test instance of Home Assistant 2026.6 or newer. Back up your configuration first. This fork shares the upstream `hass_agent` domain. Do not install both together. Live pairing and PC control still need testing.
+
+Extract the integration ZIP into an empty folder first. It includes `custom_components/hass_agent` and `www/private-pc-card.js`. If using the source archive instead, the card is at the repository root.
 
 ## Setup
 
@@ -18,7 +20,7 @@ An administrator has no implicit grant. The server, dashboard resources and Wind
 
 ## PC activity and power
 
-Install the matching activity branches together. In the Windows private form choose the idle threshold (default five minutes). These controls apply to the current session. The owner can see the state on the card without enabling sharing.
+In the Windows private form choose the idle threshold (default five minutes). Windows remembers the threshold and music preference per user. The manual hold resets when the app closes. The owner can see the state on the card without enabling sharing.
 
 * Any playing Windows media session counts as use, even with no input for hours. Music counts by default. Unchecking music ignores only sessions explicitly tagged as music, which can include some browser videos.
 * After playback stops, allow two minutes for buffering or a short pause. Recent input also keeps the PC active. The timers overlap.

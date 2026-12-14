@@ -1,6 +1,14 @@
 # Changelog
 
-Every release of the HASS.Agent .NET10 integration, newest first. The Windows client has its own [changelog](https://github.com/v1k70rk4/HASS.Agent.NET10/blob/main/CHANGELOG.md).
+The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
+
+## 10.15.0-beta.1
+
+First private preview of the genio720 fork. Use it with [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1). See [Private access](PRIVATE_ACCESS.md) for installation and testing.
+
+- Pair a dedicated Windows connection with an owner account. Owners can grant and revoke access to titles, playback controls and screen locking.
+- View activity and power states in the English or Spanish dashboard card. Optionally share a coarse sensor for automations. Media playback can keep the PC active without keyboard or mouse input.
+- Conventional entries stay inactive. The integration uses the same domain as upstream and requires a trusted Home Assistant server. It does not provide end-to-end encryption.
 
 ## 10.14.1
 
