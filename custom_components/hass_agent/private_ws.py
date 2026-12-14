@@ -140,7 +140,7 @@ async def async_set_enabled(hass, enabled):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hass_agent/private",
-        vol.Required("op"): vol.In(("start", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
+        vol.Required("op"): vol.In(("start", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
         vol.Optional("recipient"): IDENTIFIER,

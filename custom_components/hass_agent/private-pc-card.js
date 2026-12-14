@@ -7,8 +7,8 @@ const privatePcLabels = {
     code: "Pairing code", deviceId: "PC ID", myPc: "My PC", empty: "Pair a PC to view its status here.",
     more: "Connection details", missing: "Not available", rules: "Local rules", data: "Information",
     commands: "Controls", accessHint: "Choose what this user can see and control.",
-    rulesHint: "Each number matches a rule in Windows under Privacy and local rules. The card shares the result and optional name. Automations only receive the result.",
-    infoHint: "Published data may appear in Home Assistant history.",
+    rulesHint: "Configure each rule in Windows under Privacy and local rules. Disabled rules have no result. The card shows the optional name. Automations only receive yes or no.",
+    infoHint: "These permissions apply to the shared sensor and automation commands. They do not change this card. Other users may see published data in Home Assistant history.",
     pairingHint: "Use this code on your own PC within two minutes.",
     result: "Result of rule",
     error: "Request denied or unavailable.",
@@ -22,6 +22,7 @@ const privatePcLabels = {
     description: "Pair your Windows PCs, view live activity, control playback and manage access.",
     user: "Your user ID",
     pair: "Pair a PC",
+    cancelPair: "Cancel pairing",
     rename: "Rename PC",
     name: "Private name (leave blank to reset)",
     save: "Save name",
@@ -55,8 +56,8 @@ const privatePcLabels = {
     code: "Código de vinculación", deviceId: "ID del PC", myPc: "Mi PC", empty: "Vincula un PC para ver su estado aquí.",
     more: "Detalles de conexión", missing: "Sin datos", rules: "Reglas locales", data: "Información",
     commands: "Controles", accessHint: "Elige qué puede ver y controlar esta persona.",
-    rulesHint: "Cada número corresponde a una regla de «Privacidad y reglas locales» en Windows. La tarjeta comparte el resultado y el nombre opcional. Las automatizaciones solo reciben el resultado.",
-    infoHint: "Los datos publicados pueden quedar en el historial de Home Assistant.",
+    rulesHint: "Configura cada regla en «Privacidad y reglas locales» de Windows. Las reglas desactivadas no generan resultados. La tarjeta muestra el nombre opcional. Las automatizaciones solo reciben un sí o un no.",
+    infoHint: "Estos permisos afectan al sensor compartido y a los comandos de automatización. La tarjeta privada sigue igual. Otros usuarios podrían ver los datos publicados en el historial.",
     pairingHint: "Usa este código en tu PC antes de que pasen dos minutos.",
     result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
@@ -70,6 +71,7 @@ const privatePcLabels = {
     description: "Vincula tus PC Windows, consulta su actividad en tiempo real, controla la reproducción y gestiona los permisos.",
     user: "Tu ID de usuario",
     pair: "Vincular un PC",
+    cancelPair: "Cancelar vinculación",
     rename: "Cambiar nombre del PC",
     name: "Nombre privado (deja en blanco para restablecer)",
     save: "Guardar nombre",
@@ -382,19 +384,29 @@ class PrivatePcCard extends HTMLElement {
     this.node(pairing, "strong", this.labels.code);
     const output = this.copyField(pairing, this.labels.code, "");
     this.node(pairing, "small", this.labels.pairingHint);
-    this.button(top, this.labels.pair, async () => {
+    const closePairing = () => {
+      clearTimeout(this.codeTimer);
+      output.input.value = "";
+      pairing.hidden = true;
+      pair.textContent = this.labels.pair;
+    };
+    const pair = this.button(top, this.labels.pair, async () => {
       const generation = this.generation;
+      if (!pairing.hidden) {
+        await this.call("cancel_pairing", { code: output.input.value });
+        if (generation === this.generation) closePairing();
+        return;
+      }
       const { code } = await this.call("start");
       if (generation !== this.generation) return;
       output.input.value = code;
       output.copy.textContent = this.labels.copy;
       pairing.hidden = false;
+      pair.textContent = this.labels.cancelPair;
       clearTimeout(this.codeTimer);
-      this.codeTimer = setTimeout(() => {
-        output.input.value = "";
-        pairing.hidden = true;
-      }, 120000);
-    }).className = "primary";
+      this.codeTimer = setTimeout(closePairing, 120000);
+    });
+    pair.className = "primary";
     this.message = this.node(card, "div");
     this.message.className = "note";
     this.message.setAttribute("role", "status");

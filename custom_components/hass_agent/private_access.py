@@ -328,6 +328,11 @@ async def handle_private(hass, access, store, user, msg):
     op = msg["op"]
     if op == "start":
         return {"code": access.start(user)}
+    if op == "cancel_pairing":
+        code = msg["code"]
+        if access.codes.get(code, (None,))[0] == user:
+            access.codes.pop(code)
+        return {}
     if op == "choices":
         # The dashboard editor needs labels, never titles or sensor values.
         choices = []

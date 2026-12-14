@@ -38,6 +38,17 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("owner", "grant", recipient="guest", rights=list(rights))
         await self.report()
 
+    async def test_cancel_only_revokes_the_current_users_matching_code(self):
+        old = (await self.call("owner", "start"))["code"]
+        code = (await self.call("owner", "start"))["code"]
+        await self.call("owner", "cancel_pairing", code=old)
+        await self.call("guest", "cancel_pairing", code=code)
+        self.assertIn(code, self.access.codes)
+        await self.call("owner", "cancel_pairing", code=code)
+        with self.assertRaises(PermissionError):
+            await self.call("agent", "pair", device="second", code=code)
+        self.assertTrue((await self.call("owner", "read"))["available"])
+
     async def test_rule_names_follow_private_grants_only(self):
         await self.share("rule_2")
         rules = {"rule_1": True, "rule_2": False}

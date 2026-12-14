@@ -239,14 +239,16 @@ test("picker provides a localized description", () => {
 test("one-time code is selectable and can be copied without repeating pairing", async () => {
   const card = new Card();
   let requests = 0;
+  let cancelled;
   const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const copied = [];
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
     clipboard: { writeText: async value => copied.push(value) }
   } });
   try {
-    card.hass = { ...owner, language: "es", callWS: async ({op}) => {
+    card.hass = { ...owner, language: "es", callWS: async ({op, code}) => {
       if (op === "start") { requests++; return {code: "abc123"}; }
+      if (op === "cancel_pairing") cancelled = code;
       return [];
     }};
     await flush();
@@ -260,6 +262,12 @@ test("one-time code is selectable and can be copied without repeating pairing", 
     globalThis.navigator.clipboard = undefined;
     await copy.onclick();
     assert.ok(input.selected && input.focused);
+    const cancel = nodes.find(n => n.textContent === "Cancelar vinculación");
+    await cancel.onclick();
+    assert.equal(cancelled, "abc123");
+    assert.equal(cancel.textContent, "Vincular un PC");
+    assert.equal(input.value, "");
+    assert.ok(input.parentElement.parentElement.hidden);
     assert.equal(requests, 1);
     card.reset();
     assert.equal(card.shadowRoot.children.length, 0);
