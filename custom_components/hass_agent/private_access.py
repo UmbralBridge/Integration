@@ -6,8 +6,10 @@ from copy import deepcopy
 from hashlib import sha256
 from time import monotonic
 
-RIGHTS = ("window", "media", "play_pause", "lock")
 COMMANDS = ("play_pause", "lock")
+COARSE = ("activity", "power", "display")
+RULES = tuple(f"rule_{i}" for i in range(1, 5))
+RIGHTS = (*COARSE, "name", "ip", "window", "media", *RULES, *COMMANDS)
 LIFETIME = 8
 ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
 POWER = ("awake", "suspending", "resuming", "shutting_down")
@@ -15,8 +17,25 @@ DISPLAY = ("on", "off", "dimmed", "unknown")
 OFFLINE = ("offline", "unknown", "unknown")
 
 
+def automation_rights(pc):
+    """Preserve the original opt-in without expanding it."""
+    return pc.get("automation", list(COARSE) if pc.get("shared") else [])
+
+
 def sensor_values(values):
-    """Expose only the validated coarse states to automations and Recorder."""
+    """Only explicitly published fields are passed to the entity."""
+    if isinstance(values, dict):
+        attrs = dict(values)
+        activity = attrs.pop("activity", None)
+        power = attrs.pop("power", None)
+        if power is not None:
+            attrs["power_state"] = power
+        if "display" in attrs:
+            attrs["monitor_power_state"] = attrs.pop("display")
+        if activity is not None:
+            attrs["in_use"] = None if activity in ("unknown", "offline") else activity not in ("idle", "locked")
+        state = power if power not in (None, "unknown", "awake") else activity or power or "online"
+        return state, attrs
     if values is None:
         return None, {}
     activity, power, display = values
@@ -58,8 +77,7 @@ class PrivateAccess:
             previous[1].cancel()
         timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device)
         self.activity[device] = (values, timer, ip)
-        if not previous or previous[0] != values:
-            self.notify(device)
+        self.notify(device)
 
     def drop_activity(self, device):
         previous = self.activity.pop(device, None)
@@ -68,8 +86,27 @@ class PrivateAccess:
             self.notify(device)
 
     def notify(self, device):
-        if self.on_activity and self.devices.get(device, {}).get("shared"):
-            self.on_activity(device, self.activity.get(device, (OFFLINE,))[0] if self.enabled else None)
+        pc = self.devices.get(device, {})
+        selected = set(automation_rights(pc)).difference(COMMANDS)
+        if not self.on_activity or not selected:
+            return
+        if not self.enabled:
+            self.on_activity(device, None)
+        elif device not in self.activity:
+            self.on_activity(device, OFFLINE if selected == set(COARSE) else {"activity": "offline"})
+        elif selected == set(COARSE):
+            self.on_activity(device, self.activity[device][0])
+        else:
+            self.on_activity(device, self.fields(device, selected))
+
+    def fields(self, device, selected):
+        states, _, ip = self.activity.get(device, (OFFLINE, None, None))
+        data = dict(zip(COARSE, states))
+        if ip:
+            data["ip"] = ip
+        data["name"] = self.devices[device].get("name", "")
+        data.update(self.snapshot(device))
+        return {key: value for key, value in data.items() if key in selected}
 
     def start(self, user):
         now = monotonic()
@@ -119,39 +156,39 @@ class PrivateAccess:
         rights = self.rights(user, device)
         if not rights:
             raise PermissionError
-        values = self.snapshot(device)
-        result = {key: values[key] for key in ("window", "media") if key in rights and key in values}
-        result.update(available=bool(values), rights=list(rights))
+        result = self.fields(device, rights)
+        result.update(available=bool(self.snapshot(device)), rights=list(rights))
         pc = self.devices[device]
         if user == pc["owner"]:
-            result["shared"] = pc.get("shared", False)
-            result["name"] = pc.get("name", "")
-            values, _, ip = self.activity.get(device, (OFFLINE, None, None))
-            result["activity"], result["power"], result["display"] = values
-            if ip:
-                result["ip"] = ip
+            result["automation"] = list(automation_rights(pc))
+            result["shared"] = set(COARSE).issubset(result["automation"])
             result["grants"] = {key: list(value) for key, value in pc["grants"].items()}
         return result
 
+    def can_command(self, user, device, action):
+        if user is None:
+            return action in automation_rights(self.devices.get(device, {}))
+        return action in self.rights(user, device)
+
     def request(self, user, device, action):
-        if action not in COMMANDS or action not in self.rights(user, device) or not self.snapshot(device):
+        if action not in COMMANDS or not self.can_command(user, device, action) or not self.snapshot(device):
             raise PermissionError
         if device in self.pending:
             raise PermissionError
         self.pending[device] = (user, action, monotonic() + 5)
 
-    def report(self, agent, device, unlocked, window, media):
+    def report(self, agent, device, unlocked, window, media, rules):
         if device not in self.devices or self.devices[device]["agent"] != agent:
             raise PermissionError
         if not unlocked:
             self.clear(device)
             return None
         self.snapshot(device)
-        self.live[device] = (monotonic() + LIFETIME, {"window": window, "media": media})
+        self.live[device] = (monotonic() + LIFETIME, {"window": window, "media": media, **rules})
         pending = self.pending.pop(device, None)
         if pending:
             user, action, expiry = pending
-            if expiry > monotonic() and action in self.rights(user, device):
+            if expiry > monotonic() and self.can_command(user, device, action):
                 return action
         return None
 
@@ -209,7 +246,7 @@ async def device_report(hass, access, session, msg, ip=None):
 
 async def report_status(hass, access, user, device, msg, ip=None):
     pending = access.pending.get(device)
-    if pending and not await active_user(hass, pending[0]):
+    if pending and pending[0] is not None and not await active_user(hass, pending[0]):
         access.pending.pop(device, None)
     activity = msg.get("activity", "unknown")
     power = msg.get("power", "awake")
@@ -222,8 +259,11 @@ async def report_status(hass, access, user, device, msg, ip=None):
         unlocked = msg["unlocked"]
     if not unlocked and activity != "locked":
         activity = "unknown"
+    rules = msg.get("rules", {})
+    if not isinstance(rules, dict) or any(k not in RULES or type(v) is not bool for k, v in rules.items()):
+        raise PermissionError
+    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""), rules)
     access.update_activity(device, (activity, power, display), ip)
-    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""))
     if unlocked:
         def expire():
             if access.live.get(device, (0,))[0] <= monotonic():
@@ -231,6 +271,18 @@ async def report_status(hass, access, user, device, msg, ip=None):
 
         asyncio.get_running_loop().call_later(LIFETIME + 0.1, expire)
     return {"action": action}
+
+
+async def automation_command(hass, access, user, device, action):
+    """Require both automation opt-in and a grant for calls with a user context."""
+    pc = access.devices.get(device)
+    if not access.enabled or not pc or action not in automation_rights(pc):
+        raise PermissionError
+    if not await active_user(hass, pc["owner"]):
+        raise PermissionError
+    if user is not None and (not await active_user(hass, user) or action not in access.rights(user, device)):
+        raise PermissionError
+    access.request(user, device, action)
 
 
 async def handle_private(hass, access, store, user, msg):
@@ -248,7 +300,7 @@ async def handle_private(hass, access, store, user, msg):
     device = msg["device"]
     if op != "pair" and device not in access.devices:
         raise PermissionError
-    if op in ("pair", "grant", "forget", "sharing", "rename"):
+    if op in ("pair", "grant", "forget", "sharing", "rename", "automation"):
         # Publish the new policy only after the write succeeds.
         staged = PrivateAccess(deepcopy(access.devices))
         if op == "pair":
@@ -268,10 +320,16 @@ async def handle_private(hass, access, store, user, msg):
                 staged.devices[device]["name"] = name.strip()
             else:
                 staged.devices[device].pop("name", None)
+        elif op == "automation":
+            if user != staged.devices[device]["owner"] or not set(msg["rights"]).issubset(RIGHTS):
+                raise PermissionError
+            staged.devices[device]["automation"] = sorted(set(msg["rights"]))
+            staged.devices[device].pop("shared", None)
         elif op == "sharing":
             if access.devices[device]["owner"] != user or type(msg["shared"]) is not bool:
                 raise PermissionError
-            staged.devices[device]["shared"] = msg["shared"]
+            staged.devices[device]["automation"] = list(COARSE) if msg["shared"] else []
+            staged.devices[device].pop("shared", None)
         elif op == "grant":
             if access.devices[device]["owner"] != user:
                 raise PermissionError
@@ -283,16 +341,21 @@ async def handle_private(hass, access, store, user, msg):
                 raise PermissionError
             del staged.devices[device]
         await store.async_save(staged.devices)
-        was_shared = access.devices.get(device, {}).get("shared")
+        was_shared = set(automation_rights(access.devices.get(device, {}))).difference(COMMANDS)
         access.devices = staged.devices
         if op == "forget":
             access.drop_activity(device)
-        if op == "sharing" and msg["shared"]:
-            access.notify(device)
-        elif op in ("sharing", "forget") and was_shared and access.on_activity:
-            access.on_activity(device, None)
-        if op not in ("sharing", "rename"):
+        if op in ("sharing", "automation"):
+            access.pending.pop(device, None)
+        if op in ("forget", "pair"):
             access.clear(device)
+        if op == "grant":
+            access.pending.pop(device, None)
+        if op in ("sharing", "automation", "rename", "forget"):
+            if set(automation_rights(access.devices.get(device, {}))).difference(COMMANDS):
+                access.notify(device)
+            elif was_shared and access.on_activity:
+                access.on_activity(device, None)
         return {}
 
     pc = access.devices[device]

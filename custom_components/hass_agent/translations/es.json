@@ -405,6 +405,20 @@
     }
   },
   "services": {
+    "private_command": {
+      "name": "Controlar un PC privado",
+      "description": "Solicita una acción autorizada por el propietario para automatizaciones.",
+      "fields": {
+        "device": {
+          "name": "ID del PC",
+          "description": "Identificador completo de la tarjeta de PC privados."
+        },
+        "action": {
+          "name": "Acción",
+          "description": "Reproducir o pausar, o bloquear el PC."
+        }
+      }
+    },
     "send_notification": {
       "name": "Enviar notificación",
       "description": "Muestra una notificación en el PC con Windows. Puedes añadir una imagen, botones y campos de texto.",

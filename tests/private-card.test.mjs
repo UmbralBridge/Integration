@@ -151,3 +151,45 @@ test("rename targets one PC even when both report the same connection IP", async
     card.reset();
   }
 });
+
+test("the owner must confirm new automation fields without granting the rest", async () => {
+  const card = new Card();
+  const changes = [];
+  card.hass = { ...owner, language: "es", callWS: async msg => {
+    if (msg.op === "list") return ["pc"];
+    if (msg.op === "read") return { rights: ["activity", "window", "rule_1", "lock"],
+      grants: {}, automation: ["activity"], available: true, rule_1: true };
+    changes.push(msg);
+  }};
+  await flush();
+  try {
+    assert.match(card.text(), /Regla local 1 · Sí/);
+    const choose = () => {
+      const panel = card.content.children[0].children.find(el => el.text().includes("Permisos para automatizaciones"));
+      panel.children.find(el => el.textContent === "Regla local 1").children[0].checked = true;
+      return panel.children.at(-1).onclick();
+    };
+    globalThis.confirm = () => false;
+    await choose();
+    assert.equal(changes.length, 0);
+    globalThis.confirm = () => true;
+    await choose();
+    assert.deepEqual(changes, [{ type: "hass_agent/private", op: "automation", device: "pc", rights: ["activity", "rule_1"] }]);
+  } finally {
+    delete globalThis.confirm;
+    card.reset();
+  }
+});
+
+test("activity-only guests see playback without owner settings or power access", async () => {
+  const card = new Card();
+  card.hass = { ...owner, language: "es", callWS: async msg =>
+    msg.op === "list" ? ["pc"] : { rights: ["activity"], available: true, activity: "playing" } };
+  try {
+    await flush();
+    assert.match(card.text(), /Reproduciendo/);
+    assert.doesNotMatch(card.text(), /Energía|Gestionar acceso|Permisos para automatizaciones/);
+  } finally {
+    card.reset();
+  }
+});

@@ -1,4 +1,4 @@
-"""Private mode uses direct WebSocket replies. Never put a title on the event bus."""
+"""Private mode uses direct WebSocket replies. Publication requires explicit owner consent."""
 
 import asyncio
 from pathlib import Path
@@ -12,7 +12,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .private_access import (
-    ACTIVITY, COMMANDS, DISPLAY, POWER, RIGHTS, PrivateAccess,
+    ACTIVITY, COMMANDS, DISPLAY, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
     device_report, handle_private, open_device,
 )
 
@@ -37,6 +37,7 @@ REPORT = vol.Schema({
     "unlocked": bool,
     "window": TITLE,
     "media": TITLE,
+    vol.Optional("rules"): {vol.Optional(key): bool for key in RULES},
 }, required=True)
 
 
@@ -109,6 +110,20 @@ async def async_register(hass, config):
     hass.async_create_task(async_load_platform(hass, "sensor", DOMAIN, {"private_activity": True}, config))
     websocket_api.async_register_command(hass, ws_private)
 
+    async def command(call):
+        from homeassistant.exceptions import ServiceValidationError
+
+        async with hass.data[KEY][2]:
+            try:
+                await automation_command(hass, access, call.context.user_id, call.data["device"], call.data["action"])
+            except PermissionError as err:
+                raise ServiceValidationError("PC unavailable or command not authorized") from err
+
+    hass.services.async_register(
+        DOMAIN, "private_command", command,
+        schema=vol.Schema({vol.Required("device"): IDENTIFIER, vol.Required("action"): vol.In(COMMANDS)}),
+    )
+
 
 async def async_set_enabled(hass, enabled):
     """Serialize lifecycle changes with authenticated reports."""
@@ -120,7 +135,7 @@ async def async_set_enabled(hass, enabled):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hass_agent/private",
-        vol.Required("op"): vol.In(("start", "pair", "list", "grant", "read", "request", "report", "forget", "sharing", "rename")),
+        vol.Required("op"): vol.In(("start", "pair", "list", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
         vol.Optional("recipient"): IDENTIFIER,

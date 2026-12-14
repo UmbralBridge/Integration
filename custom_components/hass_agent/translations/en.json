@@ -405,6 +405,20 @@
     }
   },
   "services": {
+    "private_command": {
+      "name": "Control a private PC",
+      "description": "Request an action enabled by the PC owner for automations.",
+      "fields": {
+        "device": {
+          "name": "PC ID",
+          "description": "Full identifier from the private PC card."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Toggle playback or lock the PC."
+        }
+      }
+    },
     "send_notification": {
       "name": "Send notification",
       "description": "Shows a notification on the Windows PC, with an optional picture, buttons and text fields.",

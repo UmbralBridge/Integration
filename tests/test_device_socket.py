@@ -161,6 +161,39 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         await self.owner_call("rename", name="")
         self.assertEqual((await self.owner_call("read"))["name"], "")
 
+    async def test_independent_fields_and_automation_commands(self):
+        ws = await self.pair()
+        updates = []
+        self.access.on_activity = lambda _, data: updates.append(private.sensor_values(data))
+        await self.owner_call("grant", recipient="guest", rights=["display", "ip", "rule_1"])
+        await self.owner_call("automation", rights=["rule_2", "power", "play_pause"])
+        await ws.send_json(self.report | {"rules": {"rule_1": True, "rule_2": False}})
+        self.assertTrue((await ws.receive_json())["success"])
+        guest = self.access.read("guest", self.device)
+        self.assertEqual(set(guest), {"display", "ip", "rule_1", "rights", "available"})
+        self.assertTrue(guest["rule_1"])
+        self.assertEqual(updates[-1], ("awake", {"power_state": "awake", "rule_2": False}))
+        with self.assertRaises(PermissionError):
+            await private.handle_private(self.hass, self.access, self.store, "guest",
+                                         dict(op="automation", device=self.device, rights=["window"]))
+        with self.assertRaises(PermissionError):
+            await private.automation_command(self.hass, self.access, "guest", self.device, "play_pause")
+        with self.assertRaises(PermissionError):
+            await private.automation_command(self.hass, self.access, None, self.device, "lock")
+        await private.automation_command(self.hass, self.access, None, self.device, "play_pause")
+        await ws.send_json(self.report)
+        self.assertEqual((await ws.receive_json())["result"]["action"], "play_pause")
+        await private.automation_command(self.hass, self.access, None, self.device, "play_pause")
+        await self.owner_call("automation", rights=["media"])
+        self.assertEqual(updates[-1], ("online", {"media": "Film"}))
+        await ws.send_json(self.report | {"unlocked": False, "activity": "locked"})
+        self.assertIsNone((await ws.receive_json())["result"]["action"])
+        self.assertEqual(updates[-1], ("online", {}))
+        await self.owner_call("automation", rights=[])
+        self.assertEqual(updates[-1], (None, {}))
+        await ws.send_json(self.report | {"rules": {"rule_1": "secret"}})
+        self.assertEqual((await ws.receive_json())["type"], "device_denied")
+
     async def test_replay_scope_and_disabled_owner(self):
         ws = await self.pair()
         for hello in [dict(type="pair", code=self.code), dict(type="resume", credential="0" * 64),

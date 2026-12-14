@@ -40,7 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
-    """Expose only coarse activity explicitly shared by each PC owner."""
+    """Expose only the fields explicitly published by each PC owner."""
     if not discovery_info or not discovery_info.get("private_activity"):
         return
     from .private_ws import KEY
@@ -75,8 +75,13 @@ class PrivateActivitySensor(SensorEntity):
 
     @callback
     def update_values(self, values):
+        state, attributes = sensor_values(values)
+        if (getattr(self, "_attr_native_value", None) == state
+                and getattr(self, "_attr_extra_state_attributes", None) == attributes
+                and self._attr_available == (values is not None)):
+            return
         self._attr_available = values is not None
-        self._attr_native_value, self._attr_extra_state_attributes = sensor_values(values)
+        self._attr_native_value, self._attr_extra_state_attributes = state, attributes
         if self.hass is not None and self.entity_id is not None:
             self.async_write_ha_state()
 
