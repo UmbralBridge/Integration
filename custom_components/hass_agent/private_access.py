@@ -36,6 +36,20 @@ class PrivateAccess:
         self.pending = {}
         self.activity = {}
         self.on_activity = None
+        self.enabled = True
+
+    def set_enabled(self, enabled):
+        """Forget live data and commands on unload while preserving grants."""
+        self.enabled = enabled
+        if not enabled:
+            self.codes.clear()
+            self.pending.clear()
+            self.live.clear()
+            for _, timer in self.activity.values():
+                timer.cancel()
+            self.activity.clear()
+        for device in self.devices:
+            self.notify(device)
 
     def update_activity(self, device, values):
         previous = self.activity.get(device)
@@ -54,7 +68,7 @@ class PrivateAccess:
 
     def notify(self, device):
         if self.on_activity and self.devices.get(device, {}).get("shared"):
-            self.on_activity(device, self.activity.get(device, (OFFLINE,))[0])
+            self.on_activity(device, self.activity.get(device, (OFFLINE,))[0] if self.enabled else None)
 
     def start(self, user):
         now = monotonic()
@@ -142,6 +156,8 @@ async def handle_private(hass, access, store, user, msg):
         account = await hass.auth.async_get_user(uid)
         return account if account and account.is_active and not account.system_generated else None
 
+    if not access.enabled:
+        raise PermissionError
     account = await active(user)
     if not account:
         raise PermissionError

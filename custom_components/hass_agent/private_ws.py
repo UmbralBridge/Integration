@@ -19,9 +19,17 @@ async def async_register(hass, config):
     """Keep the private registry outside config entries and the entity registry."""
     store = Store(hass, 1, KEY, private=True)
     access = PrivateAccess(await store.async_load() or {})
+    access.set_enabled(DOMAIN in config)
     hass.data[KEY] = (access, store, asyncio.Lock())
     hass.async_create_task(async_load_platform(hass, "sensor", DOMAIN, {"private_activity": True}, config))
     websocket_api.async_register_command(hass, ws_private)
+
+
+async def async_set_enabled(hass, enabled):
+    """Serialize lifecycle changes with authenticated reports."""
+    access, _, lock = hass.data[KEY]
+    async with lock:
+        access.set_enabled(enabled)
 
 
 @websocket_api.websocket_command(

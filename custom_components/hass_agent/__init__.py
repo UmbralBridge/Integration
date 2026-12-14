@@ -27,7 +27,7 @@ from homeassistant.components.notify.const import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -1226,7 +1226,30 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
     ]
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register only the authenticated private channel and the fork release monitor."""
+    hass.data.setdefault(DOMAIN, {})
+    await private_ws.async_register(hass, config)
+    hass.async_create_task(async_load_platform(hass, Platform.UPDATE, DOMAIN, {"fork_releases": True}, config))
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """A single private entry loads the integration. Pairing is managed on the card."""
+    if entry.data.get("private_only") is not True:
+        raise ConfigEntryError("Legacy connections are disabled. Add the private integration and pair through the card.")
+    await private_ws.async_set_enabled(hass, True)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Stop accepting messages until the private entry is enabled again."""
+    await private_ws.async_set_enabled(hass, False)
+    return True
+
+
+# Upstream hooks are kept under non-platform names for future upstream merges.
+async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up HASS.Agent from a config entry."""
 
     _logger.debug("setting up device from config entry: %s [%s]", entry.title, entry.unique_id)
@@ -1511,7 +1534,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def _upstream_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clear the retained announcement of a device that is being deleted."""
     # A PC added again is told about its pending update again.
     await _async_load_announced(hass)
@@ -1529,7 +1552,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             pass
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def _upstream_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
 
     _logger.debug("unloading device: %s [%s]", entry.title, entry.unique_id)
@@ -1603,7 +1626,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up hass_agent integration."""
 
     _logger.debug("integration setup start")
@@ -1643,8 +1666,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     # The HA API commands for a PC with a user of its own (not an administrator).
     ws_commands.async_register(hass)
-    await private_ws.async_register(hass, config)
-    hass.async_create_task(async_load_platform(hass, Platform.UPDATE, DOMAIN, {"fork_releases": True}, config))
 
     def should_route_to_system_service(device_name: str, command: str | None, restart_cancel: bool) -> bool:
         command_name = "restart_cancel" if restart_cancel else command

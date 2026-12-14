@@ -3,12 +3,8 @@
     "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "添加HASS.Agent设备",
-        "description": "通过MQTT连接的PC通常会被自动发现。且当集成连接到一个设备时，后续连接到HA API上的其他PC也会被自动发现，如有需要请在下方手动选择连接方式。",
-        "menu_options": {
-          "ha_api_info": "HA API(WebSocket)",
-          "local_api": "本地HTTP API(仅支持通知)"
-        }
+        "title": "设置私人访问",
+        "description": "将私人电脑卡片添加到仪表盘，然后使用自己的 Home Assistant 帐户在卡片中配对每台电脑。"
       },
       "confirm": {
         "title": "需要确认",

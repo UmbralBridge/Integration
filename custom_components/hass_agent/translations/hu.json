@@ -3,12 +3,8 @@
     "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "HASS.Agent eszköz hozzáadása",
-        "description": "Az MQTT-n kapcsolódó gépeket a rendszer magától felderíti, és a HA API-n kapcsolódó további gépeket is, ha az integrációnak már van eszköze. Válassz kézi kapcsolódási módot alább.",
-        "menu_options": {
-          "ha_api_info": "HA API (WebSocket)",
-          "local_api": "Helyi HTTP API (csak értesítések)"
-        }
+        "title": "Privát hozzáférés beállítása",
+        "description": "Add hozzá a privát PC-k kártyáját az irányítópulthoz, majd párosítsd a PC-ket a saját Home Assistant-fiókoddal."
       },
       "confirm": {
         "title": "Megerősítés",

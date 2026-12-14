@@ -220,6 +220,20 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
 
 class FlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
+    """Create one private integration entry without collecting PC credentials."""
+
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        await self.async_set_unique_id("private_only")
+        self._abort_if_unique_id_configured()
+        if user_input is None:
+            return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
+        return self.async_create_entry(title="HASS.Agent Private", data={"private_only": True})
+
+
+class _UpstreamFlow:
+    # Unregistered. Retained for merging changes from the upstream integration.
     """Handle a config flow."""
 
     VERSION = 1

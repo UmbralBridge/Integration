@@ -4,15 +4,15 @@ Use matching privacy branches of the Windows app and this integration on an isol
 
 ## Setup
 
-1. Copy `custom_components/hass_agent` to the test configuration's `custom_components` directory. Load the integration at startup with an empty `hass_agent:` section in configuration.yaml if no entry loads it. Restart Home Assistant. Avoid a second copy of the same domain.
+1. Copy `custom_components/hass_agent` to the test configuration's `custom_components` directory. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method. Avoid a second copy of the same domain.
 2. Copy `private-pc-card.js` to `www` under the configuration directory. Add `/local/private-pc-card.js` as a JavaScript module in dashboard resources. Add a manual card with `type: custom:private-pc-card`. The card contains no credentials.
 3. Create a dedicated non-admin Home Assistant user for the Windows connection. This account still has the normal Home Assistant user permissions. Use its long-lived token only in the Windows form.
-4. As the human owner, select **Pair a PC**. Enter the code on your own Windows desktop running with `--private`. The code expires in two minutes and works once. The owner account and PC account must differ.
+4. As the human owner, select **Pair a PC**. Enter the code on your own Windows desktop after launching the Windows app normally. The code expires in two minutes and works once. The owner account and PC account must differ.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
 
 ## Scope
 
-The card reads private replies every two seconds. The agent sends window and media titles directly over WSS. The private registry stores device IDs, account IDs, grants and the activity sharing preference. Activity sharing is off by default. The agent retains the token in memory for reconnects until the private connection is stopped. Ordinary MQTT, service and tray connections remain independent and are outside this policy. Stop them before testing. Existing recorder data is unaffected.
+The card reads private replies every two seconds. The agent sends window and media titles directly over WSS. The private registry stores device IDs, account IDs, grants and the activity sharing preference. Activity sharing is off by default. The agent retains the token in memory for reconnects until the private connection is stopped. Legacy entries cannot start conventional transports. Remove the old Windows service before upgrading. Stop any other publishers separately. Previously recorded history and retained MQTT messages are unaffected.
 
 An administrator has no implicit grant. The server, dashboard resources and Windows account must be trusted. Server operators can inspect traffic or change the code. Keep debug logging disabled. Revocation stops new reads and pending commands, but cannot recall previous responses or commands already delivered. Offline data expires after eight seconds on the server. A disconnected or hidden card clears its display. The card cannot report whether Windows successfully executed a command.
 

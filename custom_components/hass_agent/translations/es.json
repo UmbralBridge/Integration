@@ -3,12 +3,8 @@
     "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Añadir dispositivo HASS.Agent",
-        "description": "Los PC que usan MQTT se detectan automáticamente. Una vez añadido el primer dispositivo, también se detectan los demás PC que usan la API de Home Assistant. Elige un método de conexión manual.",
-        "menu_options": {
-          "ha_api_info": "API de Home Assistant (WebSocket)",
-          "local_api": "API HTTP local (solo notificaciones)"
-        }
+        "title": "Configurar acceso privado",
+        "description": "Añade la tarjeta PC privados a tu panel. Vincula cada PC desde la tarjeta con tu propia cuenta de Home Assistant."
       },
       "confirm": {
         "title": "Confirmar",

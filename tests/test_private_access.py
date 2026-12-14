@@ -85,6 +85,25 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             await self.call("agent", "report", unlocked=True, activity="Film")
 
+    async def test_disable_clears_live_access_and_commands(self):
+        await self.call("owner", "sharing", shared=True)
+        await self.report()
+        await self.call("owner", "request", action="lock")
+        await self.call("owner", "start")
+        published = []
+        self.access.on_activity = lambda _, values: published.append(values)
+        self.access.set_enabled(False)
+        self.assertEqual(published, [None])
+        for cache in (self.access.activity, self.access.codes, self.access.live, self.access.pending):
+            self.assertFalse(cache)
+        with self.assertRaises(PermissionError):
+            await self.report()
+        with self.assertRaises(PermissionError):
+            await self.call("owner", "read")
+        self.access.set_enabled(True)
+        self.assertFalse((await self.call("owner", "read"))["available"])
+        self.assertIsNone((await self.report())["action"])
+
     async def test_no_admin_override(self):
         self.assertEqual((await self.call("owner", "read"))["window"], "Document")
         for user in ("agent", "guest", "admin"):
