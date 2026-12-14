@@ -13,7 +13,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .private_access import (
-    ACTIVITY, COMMANDS, DISPLAY, MEDIA_TYPES, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
+    ACTIVITY, COMMANDS, DISPLAY, MEDIA_STATES, MEDIA_TYPES, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
     CommandPending, MediaUnavailable, device_report, handle_private, open_device,
 )
 
@@ -39,6 +39,19 @@ REPORT = vol.Schema({
     "window": TITLE,
     "media": TITLE,
     vol.Optional("rules"): {vol.Optional(key): bool for key in RULES},
+    vol.Optional("media_sessions"): vol.All([{
+        vol.Required("id"): IDENTIFIER,
+        vol.Required("player"): vol.All(str, vol.Length(max=64)),
+        vol.Required("kind"): vol.In(MEDIA_TYPES),
+        vol.Required("state"): vol.In(("playing", "paused")),
+        vol.Required("toggle"): bool,
+        vol.Required("title"): vol.All(str, vol.Length(max=160)),
+        vol.Required("use_window"): bool,
+    }], vol.Length(max=16)),
+    vol.Optional("media_selected"): IDENTIFIER,
+    vol.Optional("media_state"): vol.In(MEDIA_STATES),
+    vol.Optional("media_player"): vol.All(str, vol.Length(max=64)),
+    vol.Optional("media_session_count"): vol.All(int, vol.Range(min=0)),
     vol.Optional("media_playing"): bool,
     vol.Optional("media_type"): vol.In(MEDIA_TYPES),
     vol.Optional("media_counts_as_activity"): bool,
@@ -64,7 +77,7 @@ class DeviceView(HomeAssistantView):
         access, store, lock = self.hass.data[KEY]
         if not access.enabled or self.pending >= 16:
             raise web.HTTPServiceUnavailable
-        ws = web.WebSocketResponse(max_msg_size=16384, compress=False, timeout=2)
+        ws = web.WebSocketResponse(max_msg_size=65536, compress=False, timeout=2)
         self.pending += 1
         try:
             try:
@@ -79,7 +92,7 @@ class DeviceView(HomeAssistantView):
                 async with lock:
                     session, reply = await open_device(self.hass, access, store, hello)
                 await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True,
-                                    "supports_playback": True})
+                                    "supports_playback": True, "supports_sessions": True})
                 del hello, reply
             finally:
                 self.pending -= 1
@@ -150,6 +163,8 @@ async def async_set_enabled(hass, enabled):
         vol.Optional("recipient"): IDENTIFIER,
         vol.Optional("rights"): [vol.In(RIGHTS)],
         vol.Optional("action"): vol.In(COMMANDS),
+        vol.Optional("session_id"): IDENTIFIER,
+        vol.Optional("expected_state"): vol.In(("playing", "paused")),
         vol.Optional("shared"): bool,
         vol.Optional("name"): vol.All(str, vol.Length(max=64)),
         vol.Optional("activity"): vol.In(ACTIVITY),

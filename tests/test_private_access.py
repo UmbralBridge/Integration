@@ -58,6 +58,27 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(published[-1], ("locked", {"in_use": False}))
         self.assertTrue(fields.keys().isdisjoint(await self.call("owner", "read")))
 
+    async def test_session_list_is_private_and_automation_rights_are_independent(self):
+        fields = dict(media_state="paused", media_player="example", media_session_count=1)
+        item = dict(id="a"*32, toggle=True, title="Secret", state="paused")
+        published = []
+        self.access.on_activity = lambda _, values: published.append(private.sensor_values(values))
+        for key, value in fields.items():
+            await self.share(key, "play_pause")
+            await self.call("owner", "automation", rights=[key])
+            await self.call("agent", "report", unlocked=True, media_sessions=[item],
+                            media_selected=item["id"], **fields)
+            self.assertEqual(published[-1], ("online", {key: value}))
+            guest = await self.call("guest", "read")
+            self.assertEqual(guest[key], value)
+            self.assertNotIn("media_sessions", guest)
+            self.assertNotIn("media_selected", guest)
+            with self.assertRaises(PermissionError):
+                await self.call("guest", "request", action="play_pause", session_id=item["id"])
+        await self.call("guest", "request", action="play_pause")
+        await self.call("owner", "grant", recipient="guest", rights=[])
+        self.assertIsNone((await self.report())["action"])
+
     async def test_invalid_playback_fields(self):
         for bad in (dict(media_type="Private"), dict(media_playing=1), dict(media_counts_as_activity="false")):
             with self.assertRaises(PermissionError):

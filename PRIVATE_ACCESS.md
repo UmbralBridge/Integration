@@ -55,11 +55,17 @@ Only the owner can select **Automation permissions**. Each field and command is 
 
 Selecting data creates a sensor such as `sensor.pc_1234abcd_activity`. Check the entity ID in Developer Tools. Home Assistant users may see published values in states, history and automation traces. Removing a permission clears the live attribute, not previous records. Title fields (`window`, `media`), `ip`, `name` and rule results (`rule_1` through `rule_4`) are independent attributes. Avoid publishing sensitive fields. For example, set Windows rule 1 to match a foreground app, enable only rule 1 here, then trigger on attribute `rule_1` changing from false to true. Disabled or unavailable results are absent. The state is `online` when neither activity nor power is selected and reports are arriving.
 
-Three additional attributes are individually opt-in and independent of titles and numbered rules. A compatible companion reports them only while awake and unlocked. Missing values are unavailable, so check explicitly for true or false.
+The following playback attributes are individually opt-in and independent of titles and numbered rules. A compatible companion reports them only while awake and unlocked. Missing values are unavailable, so check explicitly for true or false.
 
 * `media_playing` indicates detected playback, including excluded music.
 * `media_type` is `music`, `video` or `unknown`. A paused session may retain its type.
 * `media_counts_as_activity` indicates whether playback itself currently keeps the PC in use. Recent input, manual hold and pause grace can keep `in_use` true independently.
+
+* `media_state` is `playing`, `paused`, `stopped` or `unknown`. A paused session can still have a title.
+* `media_player` is the automatic player's Windows application label, if available.
+* `media_session_count` counts tracked playing and paused sessions. A decoder without an identifiable player can produce playback without a session.
+
+With multiple sessions, the owner can select a player on each card. The list contains up to 16 sessions. The selection targets only the playback button. PC metrics, automations and other cards continue using automatic selection. If the target disappears or changes playback state, the queued command is discarded. No list, session ID or selection is published as an entity attribute. Guests can only control the automatic player with the playback grant. A foreground video without metadata may show the window caption on the owner's card when both title options are enabled. This fallback stays out of the media attribute.
 
 For example, after the idle timeout with music excluded, the sensor can be `idle` with `in_use: false`, `media_playing: true`, `media_type: music` and `media_counts_as_activity: false`. Existing playback rules also detect excluded music. Review any automations that use these rules to infer presence.
 

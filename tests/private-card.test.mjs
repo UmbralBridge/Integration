@@ -32,6 +32,39 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("local player selection survives reordering and clears on lock", async () => {
+  const card = new Card();
+  const requests = [];
+  const a = { id: "a", state: "playing", kind: "video", player: "VLC", toggle: true, use_window: true };
+  const b = { id: "b", state: "paused", kind: "music", player: "Player", title: "Song", toggle: true };
+  const pc = { rights: ["play_pause","media","window","media_state","media_session_count"],
+    media_sessions: [a,b], media_selected: "a", media_state: "playing", media_session_count: 2,
+    window: "Clip", available: true };
+  try {
+    card.hass = { connection: {}, user: {id:"owner"}, language: "es",
+      callWS: async msg => msg.op === "list" ? ["pc"] : msg.op === "read" ? pc : requests.push(msg) };
+    await flush();
+    const item = card.fields.get("pc");
+    assert.equal(item.metrics.get("media").textContent, "Clip");
+    assert.equal(item.toggle.textContent, "Pausar");
+    item.playerSelect.value = "b";
+    item.playerSelect.onchange();
+    pc.media_sessions.reverse();
+    await card.refresh();
+    assert.equal(item.toggle.textContent, "Reanudar");
+    await item.toggle.onclick();
+    assert.equal(requests[0].session_id, "b");
+    assert.equal(requests[0].expected_state, "paused");
+    pc.available = false;
+    delete pc.media_sessions;
+    delete pc.window;
+    await card.refresh();
+    assert.ok(item.playerSelect.parentElement.hidden);
+    assert.ok(!item.playerSelect.text().includes("Song"));
+    assert.ok(item.controls.hidden);
+  } finally { card.reset(); }
+});
+
 test("music can play while the PC is idle without revealing a title", async () => {
   const card = new Card();
   const pc = { rights: ["activity", "media_playing", "media_type", "media_counts_as_activity"],

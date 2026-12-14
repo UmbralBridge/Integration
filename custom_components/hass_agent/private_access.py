@@ -10,8 +10,10 @@ COMMANDS = ("play_pause", "lock")
 COARSE = ("activity", "power", "display")
 RULES = tuple(f"rule_{i}" for i in range(1, 5))
 PLAYBACK_FIELDS = ("media_playing", "media_type", "media_counts_as_activity")
+SESSION_FIELDS = ("media_state", "media_player", "media_session_count")
+MEDIA_STATES = ("playing", "paused", "stopped", "unknown")
 MEDIA_TYPES = ("music", "video", "unknown")
-RIGHTS = (*COARSE, "name", "ip", "window", "media", *PLAYBACK_FIELDS, *RULES, *COMMANDS)
+RIGHTS = (*COARSE, "name", "ip", "window", "media", *PLAYBACK_FIELDS, *SESSION_FIELDS, *RULES, *COMMANDS)
 LIFETIME = 8
 ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
 POWER = ("awake", "suspending", "resuming", "shutting_down")
@@ -179,6 +181,11 @@ class PrivateAccess:
                 result["command_pending"] = True
         pc = self.devices[device]
         if user == pc["owner"]:
+            # The full list may contain titles from background applications.
+            snapshot = self.snapshot(device)
+            if "media_sessions" in snapshot:
+                result["media_sessions"] = snapshot["media_sessions"]
+                result["media_selected"] = snapshot.get("media_selected")
             result["automation"] = list(automation_rights(pc))
             result["shared"] = set(COARSE).issubset(result["automation"])
             result["grants"] = {key: list(value) for key, value in pc["grants"].items()}
@@ -189,14 +196,25 @@ class PrivateAccess:
             return action in automation_rights(self.devices.get(device, {}))
         return action in self.rights(user, device)
 
-    def request(self, user, device, action):
+    def request(self, user, device, action, session_id=None, expected=None):
         if action not in COMMANDS or not self.can_command(user, device, action) or not self.snapshot(device):
             raise PermissionError
-        if action == "play_pause" and self.snapshot(device).get("can_toggle") is False:
-            raise MediaUnavailable
+        snapshot = self.snapshot(device)
+        if session_id is not None:
+            if action != "play_pause" or user != self.devices[device]["owner"]:
+                raise PermissionError
+        elif action == "play_pause":
+            if snapshot.get("can_toggle") is False:
+                raise MediaUnavailable
+            session_id = snapshot.get("media_selected")
+        if session_id is not None:
+            player = next((p for p in snapshot.get("media_sessions", ()) if p["id"] == session_id), None)
+            if not player or not player["toggle"] or (expected and expected != player["state"]):
+                raise MediaUnavailable
+            expected = player["state"]
         if device in self.pending and self.pending[device][2] > monotonic():
             raise CommandPending
-        self.pending[device] = (user, action, monotonic() + 5)
+        self.pending[device] = (user, action, monotonic() + 5, session_id, expected)
 
     def report(self, agent, device, unlocked, window, media, rules, names=None, can_toggle=None, playback=None):
         if device not in self.devices or self.devices[device]["agent"] != agent:
@@ -215,11 +233,15 @@ class PrivateAccess:
         self.live[device] = (monotonic() + LIFETIME, values)
         pending = self.pending.pop(device, None)
         if pending:
-            user, action, expiry = pending
-            if action == "play_pause" and can_toggle is False:
+            user, action, expiry, target, expected = pending
+            if target is not None:
+                if not any(p["id"] == target and p["toggle"] and p["state"] == expected
+                           for p in values.get("media_sessions", ())):
+                    return None
+            elif action == "play_pause" and can_toggle is False:
                 return None
             if expiry > monotonic() and self.can_command(user, device, action):
-                return action
+                return (action, target) if target is not None else action
         return None
 
 
@@ -304,6 +326,16 @@ async def report_status(hass, access, user, device, msg, ip=None):
         valid = value in MEDIA_TYPES if key == "media_type" else type(value) is bool
         if not valid:
             raise PermissionError
+    if "media_sessions" in msg:
+        sessions = msg["media_sessions"]
+        ids = {item["id"] for item in sessions}
+        count = msg.get("media_session_count")
+        if (len(ids) != len(sessions) or type(count) is not int or len(ids) != min(count, 16)
+                or msg.get("media_state") not in MEDIA_STATES
+                or ("media_selected" in msg and msg["media_selected"] not in ids)):
+            raise PermissionError
+        playback.update({key: msg[key] for key in (*SESSION_FIELDS, "media_sessions", "media_selected")
+                         if key in msg})
     action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""),
                            rules, names, msg.get("can_toggle"), playback)
     access.update_activity(device, (activity, power, display), ip)
@@ -313,6 +345,8 @@ async def report_status(hass, access, user, device, msg, ip=None):
                 access.clear(device)
 
         asyncio.get_running_loop().call_later(LIFETIME + 0.1, expire)
+    if isinstance(action, tuple):
+        return {"action": action[0], "session_id": action[1]}
     return {"action": action}
 
 
@@ -424,7 +458,7 @@ async def handle_private(hass, access, store, user, msg):
             raise PermissionError
         return await report_status(hass, access, user, device, msg)
     if op == "request":
-        access.request(user, device, msg["action"])
+        access.request(user, device, msg["action"], msg.get("session_id"), msg.get("expected_state"))
         return {}
     if op == "read":
         return access.read(user, device)

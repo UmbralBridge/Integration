@@ -92,7 +92,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.access.devices = self.store.async_save.call_args.args[0]
         ws, reply = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True,
-                                 "supports_media_status": True, "supports_playback": True})
+                                 "supports_media_status": True, "supports_playback": True, "supports_sessions": True})
 
         await ws.send_json(dict(self.report, can_toggle=False))
         self.assertTrue((await ws.receive_json())["success"])
@@ -103,6 +103,35 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await ws.receive_json())["type"], "device_denied")
         _, denied = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(denied["type"], "device_denied")
+
+    async def test_targeted_player_is_ephemeral_and_never_redirected(self):
+        ws = await self.pair()
+        first = dict(id="a"*32, player="player", kind="music", state="paused",
+                     title="Song", toggle=True, use_window=False)
+        second = dict(first, id="b"*32, title="Another song")
+        frame = dict(self.report, media_sessions=[first, second], media_selected=first["id"],
+                     media_state="paused", media_player="player", media_session_count=2)
+        await ws.send_json(frame)
+        self.assertTrue((await ws.receive_json())["success"])
+        self.assertEqual((await self.owner_call("read"))["media_sessions"], [first, second])
+        await self.owner_call("request", action="play_pause", session_id=second["id"])
+        await ws.send_json(dict(frame, id=2, media_sessions=[second, first]))
+        self.assertEqual((await ws.receive_json())["result"], {"action": "play_pause", "session_id": second["id"]})
+        await self.owner_call("request", action="play_pause", session_id=second["id"])
+        await ws.send_json(dict(frame, id=3, media_sessions=[first], media_session_count=1))
+        self.assertIsNone((await ws.receive_json())["result"]["action"])
+        with self.assertRaises(private.MediaUnavailable):
+            await self.owner_call("request", action="play_pause", session_id=second["id"])
+        with self.assertRaises(private.MediaUnavailable):
+            await self.owner_call("request", action="play_pause", session_id=first["id"], expected_state="playing")
+        await self.owner_call("request", action="play_pause", session_id=first["id"], expected_state="paused")
+        await ws.send_json(dict(frame, id=5, media_sessions=[dict(first, state="playing"), second]))
+        self.assertIsNone((await ws.receive_json())["result"]["action"])
+        self.assertNotIn("Song", str(self.access.devices))
+        await ws.send_json(dict(frame, id=4, unlocked=False))
+        self.assertNotIn("media_sessions", (await ws.receive_json())["result"])
+        self.assertNotIn("media_sessions", await self.owner_call("read"))
+        await ws.close()
 
     async def test_playback_without_counting_as_use(self):
         ws = await self.pair()

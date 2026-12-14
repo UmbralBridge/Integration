@@ -31,7 +31,10 @@ const privatePcLabels = {
     apply: "Save automation permissions",
     expose: "Selected data may be visible to other Home Assistant users and retained in history and traces. Enabled commands allow automations to control this PC. Continue?",
     field: { activity: "Activity", name: "PC name", power: "Power", display: "Screen",
+      media_state: "Playback status", media_player: "Player", media_session_count: "Sessions",
       media_playing: "Playing media", media_type: "Media type", media_counts_as_activity: "Playback counts as activity" },
+    sessionSelect: "Player to control", autoSession: "Automatic", resumeMedia: "Resume", pauseMedia: "Pause",
+    mediaStates: { playing: "Playing", paused: "Paused", stopped: "Stopped", unknown: "Unknown" },
     mediaTypes: { music: "Music", video: "Video", unknown: "Unknown" },
     rule: "Local rule",
     yes: "Yes", no: "No",
@@ -82,7 +85,10 @@ const privatePcLabels = {
     apply: "Guardar permisos de automatización",
     expose: "Otros usuarios de Home Assistant podrían ver los datos seleccionados. Pueden quedar en el historial y en las trazas. Los comandos habilitados permiten que las automatizaciones controlen este PC. ¿Continuar?",
     field: { activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
+      media_state: "Estado multimedia", media_player: "Reproductor", media_session_count: "Sesiones",
       media_playing: "Reproducción en curso", media_type: "Tipo de contenido", media_counts_as_activity: "La reproducción cuenta como actividad" },
+    sessionSelect: "Reproductor que quieres controlar", autoSession: "Automático", resumeMedia: "Reanudar", pauseMedia: "Pausar",
+    mediaStates: { playing: "Reproduciendo", paused: "En pausa", stopped: "Sin reproducción", unknown: "Desconocido" },
     mediaTypes: { music: "Música", video: "Video", unknown: "Desconocido" },
     rule: "Regla local",
     yes: "Sí", no: "No",
@@ -439,6 +445,27 @@ class PrivatePcCard extends HTMLElement {
     }
   }
 
+  updateSessions(item, value) {
+    const sessions = value.media_sessions || [];
+    const current = sessions.find(s => s.id === value.media_selected);
+    if (!item.playerSelect) return current;
+    const select = item.playerSelect;
+    const options = sessions.map((s, i) => [s.id,
+      [s.player || "#" + (i + 1), this.labels.mediaTypes[s.kind], this.labels.mediaStates[s.state],
+        s.title || (s.use_window ? value.window : "")].filter(Boolean).join(" · ")]);
+    const signature = JSON.stringify(options);
+    if (item.sessionSignature !== signature) {
+      const choice = select.value;
+      select.replaceChildren();
+      addOption(select, "", this.labels.autoSession);
+      options.forEach(([id, label], i) => addOption(select, id, (i + 1) + ". " + label));
+      select.value = sessions.length > 1 && sessions.some(s => s.id === choice) ? choice : "";
+      item.sessionSignature = signature;
+    }
+    select.parentElement.hidden = sessions.length < 2;
+    return sessions.find(s => s.id === select.value) || current;
+  }
+
   updatePc(device, value) {
     const { status, controls, address, metrics } = this.fields.get(device);
     const state = value.power && !["unknown", "awake"].includes(value.power) ? value.power : value.activity;
@@ -448,9 +475,18 @@ class PrivatePcCard extends HTMLElement {
       address.hidden = !value.ip;
       address.textContent = value.ip ? this.labels.ip + " · " + value.ip : "";
     }
+    const item = this.fields.get(device);
+    item.latest = value;
+    const target = this.updateSessions(item, value);
+    item.targetId = target?.id;
+    item.expectedState = target?.state;
+    const primary = value.media_sessions?.find(s => s.id === value.media_selected);
     for (const [key, output] of metrics) {
       const raw = value[key];
       let text = raw;
+      if (key === "media" && !raw && primary?.use_window) text = value.window;
+      if (key === "media_state") text = this.labels.mediaStates[raw];
+      if (key === "media_session_count" && raw != null) text = String(raw);
       if (["power", "display"].includes(key)) text = this.labels.states[raw] || this.labels.activity[raw];
       if (key.startsWith("media_")) output.parentElement.hidden = raw == null;
       if (key === "media_type") text = this.labels.mediaTypes[raw];
@@ -461,7 +497,8 @@ class PrivatePcCard extends HTMLElement {
     controls.hidden = !value.available || !controls.children.length;
     const { toggle, feedback } = this.fields.get(device);
     if (toggle) {
-      const reason = value.can_toggle === false ? "media_unavailable" : value.command_pending ? "command_pending" : "";
+      toggle.textContent = target ? (target.state === "playing" ? this.labels.pauseMedia : this.labels.resumeMedia) : this.labels.play_pause;
+      const reason = (target?.toggle ?? value.can_toggle) === false ? "media_unavailable" : value.command_pending ? "command_pending" : "";
       toggle.disabled = toggle.blocked = !!reason;
       feedback.hidden = !reason || !value.available;
       feedback.textContent = reason ? this.labels[reason] : "";
@@ -571,22 +608,31 @@ class PrivatePcCard extends HTMLElement {
     const address = value.grants || value.rights.includes("ip") ? this.node(body, "small") : null;
     const grid = this.node(body, "dl");
     const metrics = new Map();
-    for (const key of ["power", "display", "media_playing", "media_type", "media_counts_as_activity", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
+    for (const key of ["power", "display", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
       if (["window", "media"].includes(key)) entry.className = "wide";
       this.node(entry, "dt", this.label(key, value.rule_names));
       metrics.set(key, this.node(entry, "dd"));
     }
+    const chooser = this.node(body, "label", this.labels.sessionSelect);
+    chooser.hidden = true;
+    const playerSelect = this.node(chooser, "select");
     const controls = this.node(body, "div");
     controls.className = "actions";
-    const item = { status, controls, address, metrics, title, section, body, summary };
+    const item = { status, controls, address, metrics, title, section, body, summary, playerSelect };
+    playerSelect.onchange = () => this.updatePc(device, item.latest);
     this.fields.set(device, item);
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
       if (!value.rights.includes(action)) continue;
       const button = this.button(controls, text, () => {
         if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
-        return this.call("request", { device, action });
+        const request = { device, action };
+        if (action === "play_pause" && item.targetId) {
+          request.session_id = item.targetId;
+          request.expected_state = item.expectedState;
+        }
+        return this.call("request", request);
       });
       if (action === "play_pause") {
         item.toggle = button;
