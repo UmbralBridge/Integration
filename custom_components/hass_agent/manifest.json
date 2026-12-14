@@ -17,5 +17,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/genio720/HASS.Agent.NET10-Integration/issues",
   "loggers": ["custom_components.hass_agent"],
-  "version": "10.15.0-beta.3"
+  "version": "10.15.0-beta.4"
 }

@@ -2,6 +2,14 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.4
+
+Install this integration first, restart Home Assistant and refresh the dashboard. Use Windows 10.15.0-beta.5 for the new playback fields.
+
+- Grant separate access to `media_playing`, `media_type` and `media_counts_as_activity` for automations and individual users. Existing permissions stay unchanged.
+- Cancel an unused pairing code from the card and see when playback controls are unavailable or a command is pending.
+- Review playback rules before testing. Windows now detects music even when it does not count as PC activity.
+
 ## 10.15.0-beta.3
 
 Install this integration first, restart Home Assistant and refresh the dashboard. Existing beta 2 pairings are preserved.
