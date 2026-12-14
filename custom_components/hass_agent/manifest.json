@@ -9,6 +9,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "frontend",
     "websocket_api"
   ],
   "documentation": "https://github.com/genio720/HASS.Agent.NET10-Integration/releases",

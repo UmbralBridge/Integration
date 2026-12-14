@@ -7,6 +7,7 @@ The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.N
 First private preview of the genio720 fork. Use it with [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1). See [Private access](PRIVATE_ACCESS.md) for installation and testing.
 
 - Pair a dedicated Windows connection with an owner account. Owners can grant and revoke access to titles, playback controls and screen locking.
+- Install the integration and dashboard card together. The card appears in the dashboard picker after setup and a browser reload.
 - View activity and power states in the English or Spanish dashboard card. Optionally share a coarse sensor for automations. Media playback can keep the PC active without keyboard or mouse input.
 - Conventional entries stay inactive. The integration uses the same domain as upstream and requires a trusted Home Assistant server. It does not provide end-to-end encryption.
 

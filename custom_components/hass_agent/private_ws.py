@@ -1,9 +1,11 @@
 """Private mode uses direct WebSocket replies. Never put a title on the event bus."""
 
 import asyncio
+from pathlib import Path
 
 import voluptuous as vol
-from homeassistant.components import websocket_api
+from homeassistant.components import frontend, websocket_api
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.storage import Store
 
@@ -11,12 +13,19 @@ from .const import DOMAIN
 from .private_access import ACTIVITY, DISPLAY, POWER, COMMANDS, RIGHTS, PrivateAccess, handle_private
 
 KEY = "hass_agent.private"
+CARD_URL = "/hass_agent/private-pc-card.js"
 IDENTIFIER = vol.All(str, vol.Match(r"^[a-f0-9]{32}\Z"))
 TITLE = vol.All(str, vol.Length(max=512))
 
 
 async def async_register(hass, config):
     """Keep the private registry outside config entries and the entity registry."""
+    # Serve only the bundled module. Private data stays on the authenticated socket.
+    card = Path(__file__).with_name("private-pc-card.js")
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(card), cache_headers=False)]
+    )
+    frontend.add_extra_js_url(hass, CARD_URL)
     store = Store(hass, 1, KEY, private=True)
     access = PrivateAccess(await store.async_load() or {})
     access.set_enabled(DOMAIN in config)

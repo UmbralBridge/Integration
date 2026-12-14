@@ -7,6 +7,16 @@ from pathlib import Path
 COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "hass_agent"
 
 
+def test_marketplace_install_contains_the_card():
+    manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
+    assert "frontend" in manifest["dependencies"]
+    assert (COMPONENT / "private-pc-card.js").is_file()
+    module = ast.parse((COMPONENT / "private_ws.py").read_text(encoding="utf-8"))
+    calls = {ast.unparse(node.func) for node in ast.walk(module) if isinstance(node, ast.Call)}
+    assert "hass.http.async_register_static_paths" in calls
+    assert "frontend.add_extra_js_url" in calls
+
+
 def test_only_private_setup_is_registered():
     manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
     assert "mqtt" not in manifest

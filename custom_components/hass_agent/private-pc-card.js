@@ -224,4 +224,12 @@ class PrivatePcCard extends HTMLElement {
   }
 }
 
-customElements.define("private-pc-card", PrivatePcCard);
+if (!customElements.get("private-pc-card")) {
+  customElements.define("private-pc-card", PrivatePcCard);
+  globalThis.customCards ??= [];
+  globalThis.customCards.push({
+    type: "private-pc-card",
+    name: "HASS.Agent · Private PCs",
+    preview: false,
+  });
+}

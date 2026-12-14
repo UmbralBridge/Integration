@@ -12,9 +12,16 @@ class Element {
 
 let Card;
 globalThis.HTMLElement = Element;
-globalThis.customElements = { define: (_, type) => { Card = type; } };
+globalThis.customElements = { define: (_, type) => { Card = type; }, get: () => Card };
 globalThis.document = { hidden: false, createElement: () => new Element() };
-await import("../private-pc-card.js");
+await import("../custom_components/hass_agent/private-pc-card.js");
+
+test("the bundled card registers once in the dashboard picker", async () => {
+  const original = Card;
+  await import("../custom_components/hass_agent/private-pc-card.js?reload");
+  assert.equal(Card, original);
+  assert.deepEqual(globalThis.customCards.map(card => card.type), ["private-pc-card"]);
+});
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 

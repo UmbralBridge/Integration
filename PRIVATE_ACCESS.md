@@ -2,12 +2,16 @@
 
 Use [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1) with this preview on a test instance of Home Assistant 2026.6 or newer. Back up your configuration first. This fork shares the upstream `hass_agent` domain. Do not install both together. Live pairing and PC control still need testing.
 
-Extract the integration ZIP into an empty folder first. It includes `custom_components/hass_agent` and `www/private-pc-card.js`. If using the source archive instead, the card is at the repository root.
+## Install from the Marketplace
+
+After the beta is published, open **Settings > Marketplace > Add from link** and enter `https://github.com/genio720/HASS.Agent.NET10-Integration`. Connect GitHub when prompted and choose **Integration** if asked. This is a custom repository. Check that the selected version is **v10.15.0-beta.1** before installing. The default branch `main` tracks the conventional upstream integration. Do not install that branch for private access.
+
+If the beta is unavailable, use the release archive instead. Extract it to an empty directory and copy only `custom_components/hass_agent` into the configuration's `custom_components` directory. The card ships inside that directory. Remove any old dashboard resource pointing to `/local/private-pc-card.js` to avoid loading a stale copy.
 
 ## Setup
 
-1. Copy `custom_components/hass_agent` to the test configuration's `custom_components` directory. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method. Avoid a second copy of the same domain.
-2. Copy `private-pc-card.js` to `www` under the configuration directory. Add `/local/private-pc-card.js` as a JavaScript module in dashboard resources. Add a manual card with `type: custom:private-pc-card`. The card contains no credentials.
+1. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method.
+2. Reload the browser after setup. Add **HASS.Agent · Private PCs** from the dashboard card picker or add a manual card with `type: custom:private-pc-card`. The integration registers the module automatically. The card contains no credentials.
 3. Create a dedicated non-admin Home Assistant user for the Windows connection. This account still has the normal Home Assistant user permissions. Use its long-lived token only in the Windows form.
 4. As the human owner, select **Pair a PC**. Enter the code on your own Windows desktop after launching the Windows app normally. The code expires in two minutes and works once. The owner account and PC account must differ.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
@@ -48,4 +52,4 @@ actions:
 
 ## Test
 
-Run `python tests/test_private_access.py` and `node --check private-pc-card.js`. On a test instance check owner and administrator in separate sessions, grant only media access and revoke it while the other card is open. Test session switching, disconnect, restart and unpair. Confirm the test titles are absent from states, events, history and logs before using real data.
+Run `python tests/test_private_access.py` and `node --test tests/private-card.test.mjs`. On a test instance check owner and administrator in separate sessions, grant only media access and revoke it while the other card is open. Test session switching, disconnect, restart and unpair. Confirm the test titles are absent from states, events, history and logs before using real data.
