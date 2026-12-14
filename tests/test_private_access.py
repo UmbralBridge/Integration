@@ -38,6 +38,20 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("owner", "grant", recipient="guest", rights=list(rights))
         await self.report()
 
+    async def test_rule_names_follow_private_grants_only(self):
+        await self.share("rule_2")
+        rules = {"rule_1": True, "rule_2": False}
+        names = {"rule_1": "Movie", "rule_2": "Work"}
+        await self.call("agent", "report", unlocked=True, rules=rules, rule_names=names)
+        self.assertEqual((await self.call("owner", "read"))["rule_names"], names)
+        self.assertEqual((await self.call("guest", "read"))["rule_names"], {"rule_2": "Work"})
+        self.assertEqual(self.access.fields("desktop", list(rules)), rules)
+        for invalid in ({"rule_3": "Missing"}, {"rule_1": "x" * 65}, {"rule_1": "a\nb"}):
+            with self.assertRaises(PermissionError):
+                await self.call("agent", "report", unlocked=True, rules=rules, rule_names=invalid)
+        await self.call("agent", "report", unlocked=True, rules=rules)
+        self.assertNotIn("rule_names", await self.call("owner", "read"))
+
     def test_sensor_never_infers_shutdown_or_idle_from_missing_data(self):
         for activity in ("active", "playing", "held", "grace", "idle", "locked", "unknown"):
             state, attrs = private.sensor_values((activity, "awake", "off"))

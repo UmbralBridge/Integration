@@ -39,6 +39,7 @@ REPORT = vol.Schema({
     "window": TITLE,
     "media": TITLE,
     vol.Optional("rules"): {vol.Optional(key): bool for key in RULES},
+    vol.Optional("rule_names"): {vol.Optional(key): vol.All(str, vol.Length(min=1, max=64)) for key in RULES},
 }, required=True)
 
 
@@ -73,7 +74,7 @@ class DeviceView(HomeAssistantView):
                     del frame
                 async with lock:
                     session, reply = await open_device(self.hass, access, store, hello)
-                await ws.send_json(reply)
+                await ws.send_json({**reply, "supports_rule_names": True})
                 del hello, reply
             finally:
                 self.pending -= 1

@@ -59,6 +59,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
     async def pair(self):
         ws, ok = await self.connect(type="pair", code=self.code)
         self.assertEqual(ok["type"], "device_ok")
+        self.assertTrue(ok["supports_rule_names"])
         self.device = ok["device"]
         self.secret = ok["credential"]
         self.report = dict(type="hass_agent/private", id=1, op="report", device=self.device,
@@ -90,12 +91,23 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         await ws.close()
         self.access.devices = self.store.async_save.call_args.args[0]
         ws, reply = await self.connect(type="resume", credential=self.secret)
-        self.assertEqual(reply, {"type": "device_ok", "device": self.device})
+        self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True})
         await self.owner_call("forget")
         await ws.send_json(self.report)
         self.assertEqual((await ws.receive_json())["type"], "device_denied")
         _, denied = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(denied["type"], "device_denied")
+
+    async def test_rule_name_is_live_only(self):
+        ws = await self.pair()
+        await ws.send_json(dict(self.report, rules={"rule_1": False}, rule_names={"rule_1": "Película"}))
+        self.assertTrue((await ws.receive_json())["success"])
+        self.assertEqual((await self.owner_call("read"))["rule_names"], {"rule_1": "Película"})
+        self.assertNotIn("Película", str(self.access.devices))
+        await ws.send_json(dict(self.report, id=2, unlocked=False))
+        self.assertTrue((await ws.receive_json())["success"])
+        self.assertNotIn("rule_names", await self.owner_call("read"))
+        await ws.close()
 
     async def test_two_pcs_same_account_and_ip(self):
         first = await self.pair()

@@ -7,7 +7,7 @@ const privatePcLabels = {
     code: "Pairing code", deviceId: "PC ID", myPc: "My PC", empty: "Pair a PC to view its status here.",
     more: "Connection details", missing: "Not available", rules: "Local rules", data: "Information",
     commands: "Controls", accessHint: "Choose what this user can see and control.",
-    rulesHint: "Each number matches a rule in Windows under Privacy and local rules. Only its yes/no result is shared.",
+    rulesHint: "Each number matches a rule in Windows under Privacy and local rules. The card shares the result and optional name. Automations only receive the result.",
     infoHint: "Published data may appear in Home Assistant history.",
     pairingHint: "Use this code on your own PC within two minutes.",
     result: "Result of rule",
@@ -53,7 +53,7 @@ const privatePcLabels = {
     code: "Código de vinculación", deviceId: "ID del PC", myPc: "Mi PC", empty: "Vincula un PC para ver su estado aquí.",
     more: "Detalles de conexión", missing: "Sin datos", rules: "Reglas locales", data: "Información",
     commands: "Controles", accessHint: "Elige qué puede ver y controlar esta persona.",
-    rulesHint: "Cada número corresponde a una regla de «Privacidad y reglas locales» en Windows. Solo se comparte el resultado (sí o no).",
+    rulesHint: "Cada número corresponde a una regla de «Privacidad y reglas locales» en Windows. La tarjeta comparte el resultado y el nombre opcional. Las automatizaciones solo reciben el resultado.",
     infoHint: "Los datos publicados pueden quedar en el historial de Home Assistant.",
     pairingHint: "Usa este código en tu PC antes de que pasen dos minutos.",
     result: "Resultado de la regla",
@@ -451,7 +451,7 @@ class PrivatePcCard extends HTMLElement {
       if (generation !== this.generation) return;
       clearTimeout(this.expiry);
       this.expiry = setTimeout(() => this.reset(), 5500);
-      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared, v.name, v.automation]));
+      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared, v.name, v.automation, v.rule_names]));
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
@@ -478,12 +478,16 @@ class PrivatePcCard extends HTMLElement {
     }
   }
 
-  label(key) {
-    if (key.startsWith("rule_")) return this.labels.rule + " " + key.slice(5);
+  label(key, names, permission = false) {
+    if (key.startsWith("rule_")) {
+      const name = names?.[key];
+      const number = (permission ? this.labels.result : this.labels.rule) + " " + key.slice(5);
+      return name ? (permission ? number + " · " + name : name) : number;
+    }
     return this.labels.field[key] || this.labels[key] || key;
   }
 
-  permissions(parent, rights, selected = []) {
+  permissions(parent, rights, names, selected = []) {
     const boxes = [];
     const groups = { data: [], rules: [], commands: [] };
     for (const right of rights) {
@@ -497,8 +501,7 @@ class PrivatePcCard extends HTMLElement {
       const options = this.node(parent, "div");
       options.className = "options";
       for (const right of keys) {
-        const label = this.node(options, "label", group === "rules"
-          ? this.labels.result + " " + right.slice(5) : this.label(right));
+        const label = this.node(options, "label", this.label(right, names, true));
         label.className = "option";
         const box = this.node(label, "input");
         box.type = "checkbox";
@@ -542,7 +545,7 @@ class PrivatePcCard extends HTMLElement {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
       if (["window", "media"].includes(key)) entry.className = "wide";
-      this.node(entry, "dt", this.label(key));
+      this.node(entry, "dt", this.label(key, value.rule_names));
       metrics.set(key, this.node(entry, "dd"));
     }
     const controls = this.node(body, "div");
@@ -582,11 +585,11 @@ class PrivatePcCard extends HTMLElement {
       const options = this.node(settings, "details");
       this.node(options, "summary", this.labels.automation);
       this.node(options, "small", this.labels.infoHint);
-      const chosen = this.permissions(options, value.rights, value.automation);
+      const chosen = this.permissions(options, value.rights, value.rule_names, value.automation);
       this.button(options, this.labels.apply, () => {
         const rights = chosen();
         const added = rights.filter(key => !value.automation.includes(key));
-        if (added.length && !confirm(title + "\n" + added.map(key => this.label(key)).join(", ") + "\n" + this.labels.expose)) return;
+        if (added.length && !confirm(title + "\n" + added.map(key => this.label(key, value.rule_names, true)).join(", ") + "\n" + this.labels.expose)) return;
         return this.call("automation", { device, rights });
       });
     } else if (typeof value.shared === "boolean") {
@@ -600,17 +603,17 @@ class PrivatePcCard extends HTMLElement {
     this.node(details, "summary", this.labels.manage);
     this.node(details, "small", this.labels.accessHint);
     for (const [recipient, rights] of Object.entries(value.grants)) {
-      const row = this.node(details, "div", recipient + " · " + rights.map(right => this.label(right)).join(", "));
+      const row = this.node(details, "div", recipient + " · " + rights.map(right => this.label(right, value.rule_names, true)).join(", "));
       this.button(row, this.labels.revoke, () => this.call("grant", { device, recipient, rights: [] }));
     }
     const input = this.node(details, "input");
     input.placeholder = this.labels.recipient;
     input.setAttribute("aria-label", this.labels.recipient);
-    const chosen = this.permissions(details, value.rights);
+    const chosen = this.permissions(details, value.rights, value.rule_names);
     this.button(details, this.labels.replace, () => {
       const rights = chosen();
       const recipient = input.value.trim();
-      if (rights.length && !confirm([title, recipient, rights.map(key => this.label(key)).join(", "),
+      if (rights.length && !confirm([title, recipient, rights.map(key => this.label(key, value.rule_names, true)).join(", "),
           this.labels.confirmGrant].join("\n"))) return;
       return this.call("grant", { device, recipient, rights });
     });

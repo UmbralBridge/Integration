@@ -47,6 +47,8 @@ In the Windows private form choose the idle threshold (default five minutes). Wi
 
 ### Automation permissions
 
+Windows can include a custom name with each live rule result. The private card displays the name only to users allowed to read that rule. The name disappears when the result expires or the PC locks. Automation attributes keep their numbered keys and contain only boolean results. Changing the name or condition preserves existing permissions.
+
 Only the owner can select **Automation permissions**. Each field and command is off by default. Existing activity sharing enables only activity, power and screen. **Manage access** separately grants individual users access to data and controls on the private card. These grants cannot restrict access to data published on a shared entity.
 
 Selecting data creates a sensor such as `sensor.pc_1234abcd_activity`. Check the entity ID in Developer Tools. Home Assistant users may see published values in states, history and automation traces. Removing a permission clears the live attribute, not previous records. Title fields (`window`, `media`), `ip`, `name` and rule results (`rule_1` through `rule_4`) are independent attributes. Avoid publishing sensitive fields. For example, set Windows rule 1 to match a foreground app, enable only rule 1 here, then trigger on attribute `rule_1` changing from false to true. Disabled or unavailable results are absent. The state is `online` when neither activity nor power is selected and reports are arriving.

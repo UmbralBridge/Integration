@@ -157,6 +157,10 @@ class PrivateAccess:
         if not rights:
             raise PermissionError
         result = self.fields(device, rights)
+        names = self.snapshot(device).get("rule_names", {})
+        allowed = {key: name for key, name in names.items() if key in rights}
+        if allowed:
+            result["rule_names"] = allowed
         result.update(available=bool(self.snapshot(device)), rights=list(rights))
         pc = self.devices[device]
         if user == pc["owner"]:
@@ -177,14 +181,17 @@ class PrivateAccess:
             raise PermissionError
         self.pending[device] = (user, action, monotonic() + 5)
 
-    def report(self, agent, device, unlocked, window, media, rules):
+    def report(self, agent, device, unlocked, window, media, rules, names=None):
         if device not in self.devices or self.devices[device]["agent"] != agent:
             raise PermissionError
         if not unlocked:
             self.clear(device)
             return None
         self.snapshot(device)
-        self.live[device] = (monotonic() + LIFETIME, {"window": window, "media": media, **rules})
+        values = {"window": window, "media": media, **rules}
+        if names:
+            values["rule_names"] = names
+        self.live[device] = (monotonic() + LIFETIME, values)
         pending = self.pending.pop(device, None)
         if pending:
             user, action, expiry = pending
@@ -262,7 +269,14 @@ async def report_status(hass, access, user, device, msg, ip=None):
     rules = msg.get("rules", {})
     if not isinstance(rules, dict) or any(k not in RULES or type(v) is not bool for k, v in rules.items()):
         raise PermissionError
-    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""), rules)
+    names = msg.get("rule_names", {})
+    if not isinstance(names, dict) or any(
+        key not in rules or not isinstance(name, str) or not name.strip() or len(name) > 64
+        or any(ord(c) < 32 or 127 <= ord(c) <= 159 or 0xD800 <= ord(c) <= 0xDFFF for c in name)
+        for key, name in names.items()
+    ):
+        raise PermissionError
+    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""), rules, names)
     access.update_activity(device, (activity, power, display), ip)
     if unlocked:
         def expire():

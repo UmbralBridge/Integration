@@ -257,9 +257,13 @@ test("Spanish live view updates titles and permission labels without exposing ra
     for (const text of ["Reproduciendo", "Energía", "Pantalla", "Encendida", "Firefox", "Documental",
       "Resultado de la regla 1", "Nombre del PC"]) assert.ok(card.content.text().includes(text));
     assert.doesNotMatch(card.content.text(), /\[object Object\]|rule_1|power|display|abcd1234/);
-    pc = { ...pc, available: false, activity: "locked", media: undefined, window: undefined, rule_1: undefined };
+    pc = { ...pc, rule_names: { rule_1: "Viendo una película" } };
     await card.refresh();
-    assert.doesNotMatch(card.content.text(), /Firefox|Documental/);
+    assert.ok(card.content.text().includes("Resultado de la regla 1 · Viendo una película"));
+    assert.ok(card.fields.get("abcd1234").metrics.get("rule_1").parentElement.text().includes("Viendo una película"));
+    pc = { ...pc, available: false, activity: "locked", media: undefined, window: undefined, rule_1: undefined, rule_names: undefined };
+    await card.refresh();
+    assert.doesNotMatch(card.content.text(), /Firefox|Documental|Viendo una película/);
     assert.ok(card.fields.get("abcd1234").metrics.get("rule_1").parentElement.hidden);
   } finally { card.reset(); }
 });
