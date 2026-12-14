@@ -97,6 +97,70 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         _, denied = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(denied["type"], "device_denied")
 
+    async def test_two_pcs_same_account_and_ip(self):
+        first = await self.pair()
+        second, other = await self.connect(type="pair", code=self.access.start("owner"))
+        other_id = other["device"]
+        self.assertNotEqual(self.device, other_id)
+        self.assertCountEqual(await self.owner_call("list"), [self.device, other_id])
+        other_report = self.report | dict(device=other_id, activity="idle", window="Notes", media="")
+        await self.owner_call("grant", recipient="guest", rights=["window"])
+        await self.owner_call("sharing", shared=True)
+
+        async def exchange(ws, msg):
+            await ws.send_json(msg)
+            return (await ws.receive_json())["result"]["action"]
+
+        async def both():
+            return await asyncio.gather(exchange(first, self.report), exchange(second, other_report))
+
+        self.assertEqual(await both(), [None, None])
+        await self.owner_call("request", action="play_pause")
+        await private.handle_private(self.hass, self.access, self.store, "owner",
+                                     dict(op="request", device=other_id, action="lock"))
+        await self.owner_call("rename", name="  Salón  ")
+        pc = await self.owner_call("read")
+        other_pc = self.access.read("owner", other_id)
+        self.assertEqual((pc["name"], pc["activity"], pc["window"]), ("Salón", "playing", "Document"))
+        self.assertEqual((other_pc["name"], other_pc["activity"], other_pc["window"]), ("", "idle", "Notes"))
+        self.assertEqual(pc["ip"], other_pc["ip"])
+        self.assertNotIn(pc["ip"], str(self.store.async_save.call_args))
+        self.assertTrue(pc["shared"])
+        self.assertFalse(other_pc["shared"])
+        self.assertEqual(await both(), ["play_pause", "lock"])
+        guest = self.access.read("guest", self.device)
+        self.assertEqual(guest["window"], "Document")
+        self.assertNotIn("name", guest)
+        self.assertNotIn("ip", guest)
+        with self.assertRaises(PermissionError):
+            self.access.read("guest", other_id)
+        with self.assertRaises(PermissionError):
+            await private.handle_private(self.hass, self.access, self.store, "guest",
+                                         dict(op="rename", device=self.device, name="Guest"))
+        restored = private.PrivateAccess(self.store.async_save.call_args.args[0])
+        self.assertEqual(restored.read("owner", self.device)["name"], "Salón")
+        self.assertNotIn("ip", restored.read("owner", self.device))
+        self.access.drop_activity(self.device)
+        self.assertNotIn("ip", await self.owner_call("read"))
+        self.assertIn("ip", self.access.read("owner", other_id))
+        await self.owner_call("forget")
+        self.assertIsNone(await exchange(second, other_report))
+        self.assertEqual(await self.owner_call("list"), [other_id])
+
+    async def test_name_reset_validation_and_storage_failure(self):
+        await self.pair()
+        await self.owner_call("rename", name="PC 1")
+        for invalid in ["x" * 65, "PC\n2", None, "PC\u202e2"]:
+            with self.assertRaises(PermissionError):
+                await self.owner_call("rename", name=invalid)
+        self.store.async_save.side_effect = OSError
+        with self.assertRaises(OSError):
+            await self.owner_call("rename", name="PC 2")
+        self.assertEqual((await self.owner_call("read"))["name"], "PC 1")
+        self.store.async_save.side_effect = None
+        await self.owner_call("rename", name="")
+        self.assertEqual((await self.owner_call("read"))["name"], "")
+
     async def test_replay_scope_and_disabled_owner(self):
         ws = await self.pair()
         for hello in [dict(type="pair", code=self.code), dict(type="resume", credential="0" * 64),

@@ -117,3 +117,37 @@ test("owner can opt in to sharing activity without sending titles", async () => 
     card.reset();
   }
 });
+
+test("rename targets one PC even when both report the same connection IP", async () => {
+  const card = new Card();
+  const names = { "aaaa1111": "Lenovo", "bbbb2222": "" };
+  const calls = [];
+  let ip = "192.168.50.7";
+  card.hass = { ...owner, language: "es", callWS: async msg => {
+    if (msg.op === "list") return Object.keys(names);
+    if (msg.op === "read") return { rights: [], grants: {}, name: names[msg.device], ip };
+    calls.push(msg);
+    names[msg.device] = msg.name;
+  }};
+  try {
+    await flush();
+    assert.match(card.text(), /Lenovo · aaaa1111/);
+    assert.match(card.text(), /PC · bbbb2222/);
+    assert.equal(card.fields.get("bbbb2222").address.textContent, "IP de conexión · " + ip);
+    const editor = card.content.children[1].children.find(el => el.text().includes("Cambiar nombre"));
+    const input = editor.children[1].children[0];
+    input.value = "  Estudio  ";
+    ip = undefined;
+    await card.refresh();
+    assert.equal(card.fields.get("bbbb2222").address.textContent, "");
+    await editor.children[2].onclick();
+    assert.deepEqual(calls, [{ type: "hass_agent/private", op: "rename", device: "bbbb2222", name: "Estudio" }]);
+    assert.match(card.text(), /Estudio · bbbb2222/);
+    assert.match(card.text(), /Lenovo · aaaa1111/);
+    card.hass = owner;
+    await card.refresh();
+    assert.doesNotMatch(card.text(), /Rename PC|Connection IP|Lenovo|Estudio/);
+  } finally {
+    card.reset();
+  }
+});

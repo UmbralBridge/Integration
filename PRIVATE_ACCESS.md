@@ -18,6 +18,10 @@ If the beta is unavailable, use the release archive instead. Extract it to an em
 
 ## Scope
 
+The same account can pair multiple PCs. Complete each pairing before generating another code. In **Rename PC**, enter up to 64 printable characters and choose **Save name**. Save an empty name to restore the default. The last eight characters of the device ID remain visible. Renaming preserves permissions, pending commands and automation references.
+
+Only the owner sees the private name and the connection IP. The new device socket uses the client address resolved by Home Assistant, which may reflect a proxy or VPN. It can change or be identical across PCs. It is never used for identity or access checks. The integration keeps the IP in memory until the activity report expires. Neither field is included in shared sensors. Older account-based clients do not report a connection IP on this channel.
+
 The card reads private replies every two seconds. The agent sends window and media titles directly over WSS. The private registry stores device IDs, account IDs, grants and the activity sharing preference. Activity sharing is off by default. The native client connects to `/api/hass_agent/device` over WSS. The first frame exchanges the code for a random 256-bit credential, or resumes a pairing. Only a SHA-256 digest is persisted on the server. The device can report its own status and receive authorized actions. Dashboard requests still use the authenticated Home Assistant WebSocket.
 
 Older beta clients can still use the separate transport account. When migrating, unpair the old PC, revoke the old account token in Home Assistant and pair again. Legacy entries cannot start conventional transports. Remove the old Windows service before upgrading. Stop any other publishers separately. Previously recorded history and retained MQTT messages are unaffected.

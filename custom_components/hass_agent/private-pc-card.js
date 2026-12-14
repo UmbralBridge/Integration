@@ -9,6 +9,10 @@ const privatePcLabels = {
     title: "Private PCs",
     user: "Your user ID",
     pair: "Pair a PC",
+    rename: "Rename PC",
+    name: "Private name (leave blank to reset)",
+    save: "Save name",
+    ip: "Connection IP",
     hint: "Enter this one-time code on your PC within two minutes. No account token is needed.",
     connected: "Connected",
     offline: "Locked or offline",
@@ -33,6 +37,10 @@ const privatePcLabels = {
     title: "PC privados",
     user: "Tu ID de usuario",
     pair: "Vincular un PC",
+    rename: "Cambiar nombre del PC",
+    name: "Nombre privado (deja en blanco para restablecer)",
+    save: "Guardar nombre",
+    ip: "IP de conexión",
     hint: "Usa este código una sola vez en tu PC antes de dos minutos. No necesitas un token de tu cuenta.",
     connected: "Conectado",
     offline: "Bloqueado o sin conexión",
@@ -87,6 +95,7 @@ class PrivatePcCard extends HTMLElement {
     clearTimeout(this.expiry);
     clearTimeout(this.codeTimer);
     this.replaceChildren();
+    this.fields?.clear();
     this.content = null;
     this.signature = null;
   }
@@ -152,7 +161,7 @@ class PrivatePcCard extends HTMLElement {
       if (generation !== this.generation) return;
       clearTimeout(this.expiry);
       this.expiry = setTimeout(() => this.reset(), 5500);
-      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared]));
+      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared, v.name]));
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
@@ -160,7 +169,11 @@ class PrivatePcCard extends HTMLElement {
         this.signature = signature;
       }
       for (const [device, value] of rows) {
-        const { status, controls } = this.fields.get(device);
+        const { status, controls, address } = this.fields.get(device);
+        if (address) {
+          address.hidden = !value.ip;
+          address.textContent = value.ip ? this.labels.ip + " · " + value.ip : "";
+        }
         status.textContent = value.available
           ? [value.window, value.media].filter(Boolean).join(" · ") || this.labels.connected
           : this.labels.offline;
@@ -180,17 +193,26 @@ class PrivatePcCard extends HTMLElement {
 
   addPc(device, value) {
     const section = this.node(this.content, "section");
-    this.node(section, "h3", "PC · " + device.slice(-8));
+    const title = (value.grants && value.name || "PC") + " · " + device.slice(-8);
+    this.node(section, "h3", title);
+    const address = value.grants ? this.node(section, "small") : null;
     const status = this.node(section, "p");
     const controls = this.node(section, "div");
-    this.fields.set(device, { status, controls });
+    this.fields.set(device, { status, controls, address });
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
       if (value.rights.includes(action)) this.button(controls, text, () => {
-        if (action === "lock" && !confirm(this.labels.confirmLock)) return;
+        if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
         return this.call("request", { device, action });
       });
     }
     if (!value.grants) return;
+    const rename = this.node(section, "details");
+    this.node(rename, "summary", this.labels.rename);
+    const name = this.node(this.node(rename, "label", this.labels.name), "input");
+    name.maxLength = 64;
+    name.autocomplete = "off";
+    name.value = value.name || "";
+    this.button(rename, this.labels.save, () => this.call("rename", { device, name: name.value.trim() }));
     if (typeof value.shared === "boolean") {
       this.button(section, value.shared ? this.labels.unpublish : this.labels.publish, () => {
         if (value.shared || confirm(this.labels.warning)) {
@@ -219,7 +241,7 @@ class PrivatePcCard extends HTMLElement {
       return this.call("grant", { device, recipient: input.value.trim(), rights });
     });
     this.button(details, this.labels.unpair, () => {
-      if (confirm(this.labels.confirmUnpair)) return this.call("forget", { device });
+      if (confirm(this.labels.confirmUnpair + "\n" + title)) return this.call("forget", { device });
     });
   }
 }

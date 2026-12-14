@@ -46,18 +46,18 @@ class PrivateAccess:
             self.codes.clear()
             self.pending.clear()
             self.live.clear()
-            for _, timer in self.activity.values():
+            for _, timer, _ in self.activity.values():
                 timer.cancel()
             self.activity.clear()
         for device in self.devices:
             self.notify(device)
 
-    def update_activity(self, device, values):
+    def update_activity(self, device, values, ip):
         previous = self.activity.get(device)
         if previous:
             previous[1].cancel()
         timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device)
-        self.activity[device] = (values, timer)
+        self.activity[device] = (values, timer, ip)
         if not previous or previous[0] != values:
             self.notify(device)
 
@@ -125,7 +125,11 @@ class PrivateAccess:
         pc = self.devices[device]
         if user == pc["owner"]:
             result["shared"] = pc.get("shared", False)
-            result["activity"], result["power"], result["display"] = self.activity.get(device, (OFFLINE,))[0]
+            result["name"] = pc.get("name", "")
+            values, _, ip = self.activity.get(device, (OFFLINE, None, None))
+            result["activity"], result["power"], result["display"] = values
+            if ip:
+                result["ip"] = ip
             result["grants"] = {key: list(value) for key, value in pc["grants"].items()}
         return result
 
@@ -195,15 +199,15 @@ async def check_session(hass, access, session):
         raise PermissionError
 
 
-async def device_report(hass, access, session, msg):
+async def device_report(hass, access, session, msg, ip=None):
     """Recheck revocation on every frame. Never dispatch account operations here."""
     if msg["op"] != "report" or msg["device"] != session[0]:
         raise PermissionError
     await check_session(hass, access, session)
-    return await report_status(hass, access, None, session[0], msg)
+    return await report_status(hass, access, None, session[0], msg, ip)
 
 
-async def report_status(hass, access, user, device, msg):
+async def report_status(hass, access, user, device, msg, ip=None):
     pending = access.pending.get(device)
     if pending and not await active_user(hass, pending[0]):
         access.pending.pop(device, None)
@@ -218,7 +222,7 @@ async def report_status(hass, access, user, device, msg):
         unlocked = msg["unlocked"]
     if not unlocked and activity != "locked":
         activity = "unknown"
-    access.update_activity(device, (activity, power, display))
+    access.update_activity(device, (activity, power, display), ip)
     action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""))
     if unlocked:
         def expire():
@@ -244,7 +248,7 @@ async def handle_private(hass, access, store, user, msg):
     device = msg["device"]
     if op != "pair" and device not in access.devices:
         raise PermissionError
-    if op in ("pair", "grant", "forget", "sharing"):
+    if op in ("pair", "grant", "forget", "sharing", "rename"):
         # Publish the new policy only after the write succeeds.
         staged = PrivateAccess(deepcopy(access.devices))
         if op == "pair":
@@ -254,6 +258,16 @@ async def handle_private(hass, access, store, user, msg):
             staged.pair(user, device, msg["code"])
             if not await active_user(hass, staged.devices[device]["owner"]):
                 raise PermissionError
+        elif op == "rename":
+            name = msg["name"]
+            if user != staged.devices[device]["owner"] or not isinstance(name, str):
+                raise PermissionError
+            if len(name) > 64 or not name.isprintable():
+                raise PermissionError
+            if name.strip():
+                staged.devices[device]["name"] = name.strip()
+            else:
+                staged.devices[device].pop("name", None)
         elif op == "sharing":
             if access.devices[device]["owner"] != user or type(msg["shared"]) is not bool:
                 raise PermissionError
@@ -277,7 +291,7 @@ async def handle_private(hass, access, store, user, msg):
             access.notify(device)
         elif op in ("sharing", "forget") and was_shared and access.on_activity:
             access.on_activity(device, None)
-        if op != "sharing":
+        if op not in ("sharing", "rename"):
             access.clear(device)
         return {}
 

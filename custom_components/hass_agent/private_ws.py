@@ -81,7 +81,7 @@ class DeviceView(HomeAssistantView):
                     break
                 msg = REPORT(frame.json())
                 async with lock:
-                    result = await device_report(self.hass, access, session, msg)
+                    result = await device_report(self.hass, access, session, msg, request.remote)
                 await ws.send_json({"type": "result", "id": msg["id"], "success": True, "result": result})
                 del msg, frame
         except (PermissionError, ValueError, TypeError, vol.Invalid, TimeoutError, RecursionError):
@@ -120,13 +120,14 @@ async def async_set_enabled(hass, enabled):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hass_agent/private",
-        vol.Required("op"): vol.In(("start", "pair", "list", "grant", "read", "request", "report", "forget", "sharing")),
+        vol.Required("op"): vol.In(("start", "pair", "list", "grant", "read", "request", "report", "forget", "sharing", "rename")),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
         vol.Optional("recipient"): IDENTIFIER,
         vol.Optional("rights"): [vol.In(RIGHTS)],
         vol.Optional("action"): vol.In(COMMANDS),
         vol.Optional("shared"): bool,
+        vol.Optional("name"): vol.All(str, vol.Length(max=64)),
         vol.Optional("activity"): vol.In(ACTIVITY),
         vol.Optional("power"): vol.In(POWER),
         vol.Optional("display"): vol.In(DISPLAY),
