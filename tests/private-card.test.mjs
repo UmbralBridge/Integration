@@ -32,6 +32,30 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("media availability and pending status only block the media button", async () => {
+  const card = new Card();
+  const pc = { rights: ["play_pause", "lock"], available: true, can_toggle: false };
+  try {
+    card.hass = { connection: {}, user: { id: "owner" }, language: "es",
+      callWS: async ({op}) => op === "list" ? ["pc"] : pc };
+    await flush();
+    const item = card.fields.get("pc");
+    assert.ok(item.toggle.disabled);
+    assert.match(item.feedback.textContent, /primer plano/);
+    pc.can_toggle = true;
+    pc.command_pending = true;
+    await card.refresh();
+    assert.match(item.feedback.textContent, /orden anterior/);
+    assert.ok(item.toggle.disabled);
+    assert.ok(!item.controls.children[1].disabled);
+    delete pc.command_pending;
+    delete pc.can_toggle;
+    await card.refresh();
+    assert.ok(!item.toggle.disabled);
+    assert.ok(item.feedback.hidden);
+  } finally { card.reset(); }
+});
+
 test("Spanish labels keep English commands and follow a live language change", async () => {
   const card = new Card();
   const calls = [];

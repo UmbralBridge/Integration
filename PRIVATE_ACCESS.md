@@ -47,6 +47,8 @@ In the Windows private form choose the idle threshold (default five minutes). Wi
 
 ### Automation permissions
 
+The private card checks media control availability separately from automation permissions. With a compatible Windows client, keep the player in the foreground if it does not register a Windows media session. Wait for a pending command to clear before trying again. Delivery to Windows does not guarantee that the player changed state.
+
 Windows can include a custom name with each live rule result. The private card displays the name only to users allowed to read that rule. The name disappears when the result expires or the PC locks. Automation attributes keep their numbered keys and contain only boolean results. Changing the name or condition preserves existing permissions.
 
 Only the owner can select **Automation permissions**. Each field and command is off by default. Existing activity sharing enables only activity, power and screen. **Manage access** separately grants individual users access to data and controls on the private card. These grants cannot restrict access to data published on a shared entity.

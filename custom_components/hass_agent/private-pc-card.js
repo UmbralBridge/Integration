@@ -12,6 +12,8 @@ const privatePcLabels = {
     pairingHint: "Use this code on your own PC within two minutes.",
     result: "Result of rule",
     error: "Request denied or unavailable.",
+    command_pending: "Waiting for the PC to collect the previous command.",
+    media_unavailable: "No media control available. Bring the player to the foreground on the PC.",
     activity: {"active":"Active","playing":"Playing","held":"In use (manual)","grace":"Recent playback","idle":"Idle","locked":"Locked","unknown":"Unknown","offline":"Offline","suspending":"Suspending","resuming":"Resuming","shutting_down":"Shutting down or restarting"},
     publish: "Share activity with Home Assistant",
     unpublish: "Stop sharing activity",
@@ -58,6 +60,8 @@ const privatePcLabels = {
     pairingHint: "Usa este código en tu PC antes de que pasen dos minutos.",
     result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
+    command_pending: "El PC aún no ha recibido la orden anterior.",
+    media_unavailable: "Control multimedia no disponible. Pon el reproductor en primer plano en el PC.",
     activity: {"active":"Activo","playing":"Reproduciendo","held":"En uso (manual)","grace":"Reproducción reciente","idle":"Inactivo","locked":"Bloqueado","unknown":"Desconocido","offline":"Sin conexión","suspending":"Entrando en suspensión","resuming":"Reanudando","shutting_down":"Apagando o reiniciando"},
     publish: "Compartir actividad con Home Assistant",
     unpublish: "Dejar de compartir actividad",
@@ -331,10 +335,11 @@ class PrivatePcCard extends HTMLElement {
           this.message.textContent = "";
           await this.refresh();
         }
-      } catch {
-        if (generation === this.generation) this.message.textContent = this.labels.error;
+      } catch (error) {
+        if (generation === this.generation) this.message.textContent =
+          ["command_pending", "media_unavailable"].includes(error?.code) ? this.labels[error.code] : this.labels.error;
       } finally {
-        button.disabled = false;
+        button.disabled = !!button.blocked;
       }
     };
     return button;
@@ -436,6 +441,13 @@ class PrivatePcCard extends HTMLElement {
       if (output.textContent !== (text || this.labels.missing)) output.textContent = text || this.labels.missing;
     }
     controls.hidden = !value.available || !controls.children.length;
+    const { toggle, feedback } = this.fields.get(device);
+    if (toggle) {
+      const reason = value.can_toggle === false ? "media_unavailable" : value.command_pending ? "command_pending" : "";
+      toggle.disabled = toggle.blocked = !!reason;
+      feedback.hidden = !reason || !value.available;
+      feedback.textContent = reason ? this.labels[reason] : "";
+    }
   }
 
   async refresh() {
@@ -553,10 +565,16 @@ class PrivatePcCard extends HTMLElement {
     const item = { status, controls, address, metrics, title, section, body, summary };
     this.fields.set(device, item);
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
-      if (value.rights.includes(action)) this.button(controls, text, () => {
+      if (!value.rights.includes(action)) continue;
+      const button = this.button(controls, text, () => {
         if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
         return this.call("request", { device, action });
       });
+      if (action === "play_pause") {
+        item.toggle = button;
+        item.feedback = this.node(body, "small");
+        item.feedback.setAttribute("role", "status");
+      }
     }
     if (!value.grants) return;
     const gear = this.node(header, "button", "⚙︎");

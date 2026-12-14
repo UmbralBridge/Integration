@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .private_access import (
     ACTIVITY, COMMANDS, DISPLAY, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
-    device_report, handle_private, open_device,
+    CommandPending, MediaUnavailable, device_report, handle_private, open_device,
 )
 
 KEY = "hass_agent.private"
@@ -39,6 +39,7 @@ REPORT = vol.Schema({
     "window": TITLE,
     "media": TITLE,
     vol.Optional("rules"): {vol.Optional(key): bool for key in RULES},
+    vol.Optional("can_toggle"): bool,
     vol.Optional("rule_names"): {vol.Optional(key): vol.All(str, vol.Length(min=1, max=64)) for key in RULES},
 }, required=True)
 
@@ -74,7 +75,7 @@ class DeviceView(HomeAssistantView):
                     del frame
                 async with lock:
                     session, reply = await open_device(self.hass, access, store, hello)
-                await ws.send_json({**reply, "supports_rule_names": True})
+                await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True})
                 del hello, reply
             finally:
                 self.pending -= 1
@@ -163,5 +164,9 @@ async def ws_private(hass, connection, msg):
         async with lock:
             result = await handle_private(hass, access, store, connection.user.id, msg)
         connection.send_result(msg["id"], result)
+    except CommandPending:
+        connection.send_error(msg["id"], "command_pending", "Command pending")
+    except MediaUnavailable:
+        connection.send_error(msg["id"], "media_unavailable", "No media target")
     except (KeyError, PermissionError):
         connection.send_error(msg["id"], "unauthorized", "Private access unavailable")

@@ -17,6 +17,14 @@ DISPLAY = ("on", "off", "dimmed", "unknown")
 OFFLINE = ("offline", "unknown", "unknown")
 
 
+class CommandPending(PermissionError):
+    """An authorized request has not yet been collected."""
+
+
+class MediaUnavailable(PermissionError):
+    """The PC has no current media target."""
+
+
 def automation_rights(pc):
     """Preserve the original opt-in without expanding it."""
     return pc.get("automation", list(COARSE) if pc.get("shared") else [])
@@ -162,6 +170,11 @@ class PrivateAccess:
         if allowed:
             result["rule_names"] = allowed
         result.update(available=bool(self.snapshot(device)), rights=list(rights))
+        if "play_pause" in rights:
+            if "can_toggle" in self.snapshot(device):
+                result["can_toggle"] = self.snapshot(device)["can_toggle"]
+            if device in self.pending and self.pending[device][2] > monotonic():
+                result["command_pending"] = True
         pc = self.devices[device]
         if user == pc["owner"]:
             result["automation"] = list(automation_rights(pc))
@@ -177,11 +190,13 @@ class PrivateAccess:
     def request(self, user, device, action):
         if action not in COMMANDS or not self.can_command(user, device, action) or not self.snapshot(device):
             raise PermissionError
-        if device in self.pending:
-            raise PermissionError
+        if action == "play_pause" and self.snapshot(device).get("can_toggle") is False:
+            raise MediaUnavailable
+        if device in self.pending and self.pending[device][2] > monotonic():
+            raise CommandPending
         self.pending[device] = (user, action, monotonic() + 5)
 
-    def report(self, agent, device, unlocked, window, media, rules, names=None):
+    def report(self, agent, device, unlocked, window, media, rules, names=None, can_toggle=None):
         if device not in self.devices or self.devices[device]["agent"] != agent:
             raise PermissionError
         if not unlocked:
@@ -189,12 +204,16 @@ class PrivateAccess:
             return None
         self.snapshot(device)
         values = {"window": window, "media": media, **rules}
+        if can_toggle is not None:
+            values["can_toggle"] = can_toggle
         if names:
             values["rule_names"] = names
         self.live[device] = (monotonic() + LIFETIME, values)
         pending = self.pending.pop(device, None)
         if pending:
             user, action, expiry = pending
+            if action == "play_pause" and can_toggle is False:
+                return None
             if expiry > monotonic() and self.can_command(user, device, action):
                 return action
         return None
@@ -276,7 +295,8 @@ async def report_status(hass, access, user, device, msg, ip=None):
         for key, name in names.items()
     ):
         raise PermissionError
-    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""), rules, names)
+    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""),
+                           rules, names, msg.get("can_toggle"))
     access.update_activity(device, (activity, power, display), ip)
     if unlocked:
         def expire():

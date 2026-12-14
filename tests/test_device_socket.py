@@ -91,7 +91,13 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         await ws.close()
         self.access.devices = self.store.async_save.call_args.args[0]
         ws, reply = await self.connect(type="resume", credential=self.secret)
-        self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True})
+        self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True,
+                                 "supports_media_status": True})
+
+        await ws.send_json(dict(self.report, can_toggle=False))
+        self.assertTrue((await ws.receive_json())["success"])
+        with self.assertRaises(private.MediaUnavailable):
+            await self.owner_call("request", action="play_pause")
         await self.owner_call("forget")
         await ws.send_json(self.report)
         self.assertEqual((await ws.receive_json())["type"], "device_denied")

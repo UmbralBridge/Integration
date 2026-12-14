@@ -148,6 +148,22 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.report())["action"], "play_pause")
         self.assertIsNone((await self.report())["action"])
 
+    async def test_media_status_is_private_and_rechecked_before_delivery(self):
+        await self.share("activity")
+        await self.call("agent", "report", unlocked=True, can_toggle=True)
+        self.assertNotIn("can_toggle", await self.call("guest", "read"))
+        self.assertTrue((await self.call("owner", "read"))["can_toggle"])
+        await self.call("owner", "request", action="play_pause")
+        self.assertTrue((await self.call("owner", "read"))["command_pending"])
+        with self.assertRaises(private.CommandPending):
+            await self.call("owner", "request", action="play_pause")
+        reply = await self.call("agent", "report", unlocked=True, can_toggle=False)
+        self.assertIsNone(reply["action"])
+        with self.assertRaises(private.MediaUnavailable):
+            await self.call("owner", "request", action="play_pause")
+        await self.call("owner", "request", action="lock")
+        self.assertEqual((await self.report())["action"], "lock")
+
     async def test_revoke_drops_pending_command(self):
         await self.share("lock", "window")
         await self.call("guest", "request", action="lock")
