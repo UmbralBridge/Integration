@@ -1,6 +1,7 @@
 """Private mode uses direct WebSocket replies. Publication requires explicit owner consent."""
 
 import asyncio
+from hashlib import sha256
 from pathlib import Path
 
 import voluptuous as vol
@@ -101,7 +102,9 @@ async def async_register(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(card), cache_headers=False)]
     )
-    frontend.add_extra_js_url(hass, CARD_URL)
+    # Invalidate cached dashboard modules even when upgrading from an older release.
+    content = await hass.async_add_executor_job(card.read_bytes)
+    frontend.add_extra_js_url(hass, f"{CARD_URL}?v={sha256(content).hexdigest()[:16]}")
     store = Store(hass, 1, KEY, private=True)
     access = PrivateAccess(await store.async_load() or {})
     access.set_enabled(DOMAIN in config)

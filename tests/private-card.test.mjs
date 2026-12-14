@@ -5,9 +5,14 @@ class Element {
   style = {};
   children = [];
   isConnected = true;
-  append(child) { this.children.push(child); }
+  append(child) { child.parentElement = this; this.children.push(child); }
+  attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
+  setAttribute(name, value) { this[name] = value; }
+  focus() { this.focused = true; }
+  select() { this.selected = true; }
+  all() { return [this, ...this.children.flatMap(child => child.all())]; }
   replaceChildren() { this.children = []; }
-  text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
+  text() { if (this.shadowRoot) return this.shadowRoot.text(); return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
 }
 
 let Card;
@@ -131,8 +136,9 @@ test("rename targets one PC even when both report the same connection IP", async
   }};
   try {
     await flush();
-    assert.match(card.text(), /Lenovo · aaaa1111/);
-    assert.match(card.text(), /PC · bbbb2222/);
+    assert.match(card.text(), /Lenovo/);
+    assert.doesNotMatch(card.text(), /aaaa1111/);
+    assert.match(card.text(), /PC 2/);
     assert.equal(card.fields.get("bbbb2222").address.textContent, "IP de conexión · " + ip);
     const editor = card.content.children[1].children.find(el => el.text().includes("Cambiar nombre"));
     const input = editor.children[1].children[0];
@@ -142,8 +148,9 @@ test("rename targets one PC even when both report the same connection IP", async
     assert.equal(card.fields.get("bbbb2222").address.textContent, "");
     await editor.children[2].onclick();
     assert.deepEqual(calls, [{ type: "hass_agent/private", op: "rename", device: "bbbb2222", name: "Estudio" }]);
-    assert.match(card.text(), /Estudio · bbbb2222/);
-    assert.match(card.text(), /Lenovo · aaaa1111/);
+    assert.match(card.text(), /Estudio/);
+    assert.match(card.text(), /Lenovo/);
+    assert.doesNotMatch(card.text(), /aaaa1111/);
     card.hass = owner;
     await card.refresh();
     assert.doesNotMatch(card.text(), /Rename PC|Connection IP|Lenovo|Estudio/);
@@ -163,10 +170,10 @@ test("the owner must confirm new automation fields without granting the rest", a
   }};
   await flush();
   try {
-    assert.match(card.text(), /Regla local 1 · Sí/);
+    assert.match(card.text(), /Regla local 1 Sí/);
     const choose = () => {
       const panel = card.content.children[0].children.find(el => el.text().includes("Permisos para automatizaciones"));
-      panel.children.find(el => el.textContent === "Regla local 1").children[0].checked = true;
+      panel.all().find(el => el.value === "rule_1").checked = true;
       return panel.children.at(-1).onclick();
     };
     globalThis.confirm = () => false;
@@ -192,4 +199,65 @@ test("activity-only guests see playback without owner settings or power access",
   } finally {
     card.reset();
   }
+});
+
+test("picker provides a localized description", () => {
+  const entry = globalThis.customCards[0];
+  document.documentElement = { lang: "es-CL" };
+  assert.equal(entry.name, "HASS.Agent · PC privados");
+  assert.match(entry.description, /Vincula tus PC/);
+  document.documentElement.lang = "en";
+  assert.match(entry.description, /Pair your Windows PCs/);
+});
+
+test("one-time code is selectable and can be copied without repeating pairing", async () => {
+  const card = new Card();
+  let requests = 0;
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const copied = [];
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
+    clipboard: { writeText: async value => copied.push(value) }
+  } });
+  try {
+    card.hass = { ...owner, language: "es", callWS: async ({op}) => {
+      if (op === "start") { requests++; return {code: "abc123"}; }
+      return [];
+    }};
+    await flush();
+    const nodes = card.shadowRoot.all();
+    await nodes.find(n => n.textContent === "Vincular un PC").onclick();
+    const input = nodes.find(n => n.value === "abc123");
+    assert.ok(input.readOnly);
+    const copy = input.parentElement.children[1];
+    await copy.onclick();
+    assert.deepEqual(copied, ["abc123"]);
+    globalThis.navigator.clipboard = undefined;
+    await copy.onclick();
+    assert.ok(input.selected && input.focused);
+    assert.equal(requests, 1);
+    card.reset();
+    assert.equal(card.shadowRoot.children.length, 0);
+  } finally {
+    card.reset();
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  }
+});
+
+test("Spanish live view updates titles and permission labels without exposing raw keys", async () => {
+  const card = new Card();
+  let pc = { rights: ["activity", "power", "display", "window", "media", "name", "ip", "rule_1"],
+    available: true, grants: {}, automation: [], activity: "playing", power: "awake", display: "on",
+    name: "Lenovo", window: "Firefox", media: "Documental", rule_1: true };
+  try {
+    card.hass = { ...owner, language: "es", callWS: async ({op}) => op === "list" ? ["abcd1234"] : pc };
+    await flush();
+    for (const text of ["Reproduciendo", "Energía", "Pantalla", "Encendida", "Firefox", "Documental",
+      "Resultado de la regla 1", "Nombre del PC"]) assert.ok(card.content.text().includes(text));
+    assert.doesNotMatch(card.content.text(), /\[object Object\]|rule_1|power|display|abcd1234/);
+    pc = { ...pc, available: false, activity: "locked", media: undefined, window: undefined, rule_1: undefined };
+    await card.refresh();
+    assert.doesNotMatch(card.content.text(), /Firefox|Documental/);
+    assert.ok(card.fields.get("abcd1234").metrics.get("rule_1").parentElement.hidden);
+  } finally { card.reset(); }
 });

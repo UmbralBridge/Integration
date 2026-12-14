@@ -1,12 +1,21 @@
 // No private values in card configuration, HTML markup or persistent browser storage.
 const privatePcLabels = {
   en: {
+    copy: "Copy", copied: "Copied", manual: "Select the text and copy it manually.",
+    code: "Pairing code", deviceId: "PC ID", myPc: "My PC", empty: "Pair a PC to view its status here.",
+    more: "Connection details", missing: "Not available", rules: "Local rules", data: "Information",
+    commands: "Controls", accessHint: "Choose what this user can see and control.",
+    rulesHint: "Each number matches a rule in Windows under Privacy and local rules. Only its yes/no result is shared.",
+    infoHint: "Published data may appear in Home Assistant history.",
+    pairingHint: "Use this code on your own PC within two minutes.",
+    result: "Result of rule",
     error: "Request denied or unavailable.",
     activity: {"active":"Active","playing":"Playing","held":"In use (manual)","grace":"Recent playback","idle":"Idle","locked":"Locked","unknown":"Unknown","offline":"Offline","suspending":"Suspending","resuming":"Resuming","shutting_down":"Shutting down or restarting"},
     publish: "Share activity with Home Assistant",
     unpublish: "Stop sharing activity",
     warning: "Activity, playback status, screen and power states will be visible to Home Assistant users and may be recorded in history. Titles stay private. Continue?",
     title: "Private PCs",
+    description: "Pair your Windows PCs, view live activity, control playback and manage access.",
     user: "Your user ID",
     pair: "Pair a PC",
     rename: "Rename PC",
@@ -20,7 +29,6 @@ const privatePcLabels = {
     rule: "Local rule",
     yes: "Yes", no: "No",
     states: { awake: "Awake", on: "On", off: "Off", dimmed: "Dimmed" },
-    hint: "Enter this one-time code on your PC within two minutes. No account token is needed.",
     connected: "Connected",
     offline: "Locked or offline",
     play_pause: "Play / pause",
@@ -37,12 +45,21 @@ const privatePcLabels = {
     media: "Media title",
   },
   es: {
+    copy: "Copiar", copied: "Copiado", manual: "Selecciona el texto y cópialo manualmente.",
+    code: "Código de vinculación", deviceId: "ID del PC", myPc: "Mi PC", empty: "Vincula un PC para ver su estado aquí.",
+    more: "Detalles de conexión", missing: "Sin datos", rules: "Reglas locales", data: "Información",
+    commands: "Controles", accessHint: "Elige qué puede ver y controlar esta persona.",
+    rulesHint: "Cada número corresponde a una regla de «Privacidad y reglas locales» en Windows. Solo se comparte el resultado (sí o no).",
+    infoHint: "Los datos publicados pueden quedar en el historial de Home Assistant.",
+    pairingHint: "Usa este código en tu PC antes de que pasen dos minutos.",
+    result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
     activity: {"active":"Activo","playing":"Reproduciendo","held":"En uso (manual)","grace":"Reproducción reciente","idle":"Inactivo","locked":"Bloqueado","unknown":"Desconocido","offline":"Sin conexión","suspending":"Entrando en suspensión","resuming":"Reanudando","shutting_down":"Apagando o reiniciando"},
     publish: "Compartir actividad con Home Assistant",
     unpublish: "Dejar de compartir actividad",
     warning: "Los usuarios de Home Assistant podrán ver la actividad, la reproducción y los estados de pantalla y energía. Pueden quedar en el historial. Los títulos seguirán siendo privados. ¿Continuar?",
     title: "PC privados",
+    description: "Vincula tus PC Windows, consulta su actividad en tiempo real, controla la reproducción y gestiona los permisos.",
     user: "Tu ID de usuario",
     pair: "Vincular un PC",
     rename: "Cambiar nombre del PC",
@@ -56,7 +73,6 @@ const privatePcLabels = {
     rule: "Regla local",
     yes: "Sí", no: "No",
     states: { awake: "Encendido", on: "Encendida", off: "Apagada", dimmed: "Atenuada" },
-    hint: "Usa este código una sola vez en tu PC antes de dos minutos. No necesitas un token de tu cuenta.",
     connected: "Conectado",
     offline: "Bloqueado o sin conexión",
     play_pause: "Reproducir o pausar",
@@ -73,6 +89,55 @@ const privatePcLabels = {
     media: "Título multimedia",
   },
 };
+
+const privatePcStyles = `
+  :host { display:block; min-width:0; }
+  * { box-sizing:border-box; min-width:0; }
+  [hidden] { display:none !important; }
+  ha-card { display:block; overflow-wrap:anywhere; padding:18px; line-height:1.45;
+    color:var(--primary-text-color); --accent:var(--primary-color,#039be5);
+    --edge:var(--divider-color,#8885); --sub:var(--secondary-text-color,#888); }
+  h2,h3 { margin:0; font-size:19px; font-weight:600; line-height:1.3; }
+  h3 { font-size:20px; }
+  header,.actions,.copy { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  header { justify-content:space-between; }
+  section { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--edge); }
+  button,input { font:inherit; border:1px solid var(--edge); color:inherit; border-radius:9px; }
+  button { padding:8px 12px; background:transparent; cursor:pointer; font-weight:500;
+    max-width:100%; min-height:40px; line-height:1.3; }
+  button:hover,summary:hover { background:color-mix(in srgb,var(--accent) 10%,transparent); }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.primary { background:color-mix(in srgb,var(--accent) 13%,transparent);
+    color:var(--accent); border-color:transparent; }
+  button.danger { color:var(--error-color,#ed6259); }
+  input:not([type=checkbox]) { display:block; width:100%; margin:6px 0 10px; padding:10px;
+    background:var(--card-background-color,transparent); }
+  .copy input { flex:1 1 215px; margin:0; font-family:monospace; font-size:14px; }
+  .copy, .pairing { margin:10px 0; }
+  input,dd,code { user-select:text; -webkit-user-select:text; }
+  .state { border-radius:20px; font-weight:600; padding:4px 11px; font-size:13px;
+    color:var(--sub); background:color-mix(in srgb,currentColor 10%,transparent); }
+  .live { color:var(--success-color,#40b589); }
+  small,dt { color:var(--sub); font-size:13px; }
+  small { display:block; margin:4px 0 8px; }
+  dl { margin:14px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  dl div { padding:10px 12px; border-radius:10px; background:color-mix(in srgb,currentColor 5%,transparent); }
+  dl .wide { grid-column:1/-1; }
+  dd { margin:3px 0 0; font-weight:500; }
+  .actions { margin:10px 0 14px; }
+  details { border-top:1px solid var(--edge); padding:0 0 4px; }
+  details[open] { padding-bottom:14px; }
+  summary { padding:12px 2px 8px; cursor:pointer; font-weight:500; }
+  summary::marker { color:var(--sub); }
+  label { display:block; }
+  label.option { display:flex; align-items:center; gap:10px; padding:8px 0; cursor:pointer; }
+  input[type=checkbox] { flex:none; height:19px; width:19px; margin:0; accent-color:var(--accent); order:-1; }
+  .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr)); gap:0 12px; }
+  .group { margin:12px 0 0; font-size:13px; font-weight:600; color:var(--sub); }
+  .note { color:var(--error-color,#ed6259); }
+  footer { margin-top:0; }
+  @media (max-width:360px) { ha-card { padding:12px; } }
+`;
 
 class PrivatePcCard extends HTMLElement {
   setConfig() {}
@@ -110,7 +175,7 @@ class PrivatePcCard extends HTMLElement {
     this.busy = false;
     clearTimeout(this.expiry);
     clearTimeout(this.codeTimer);
-    this.replaceChildren();
+    this.shadowRoot?.replaceChildren();
     this.fields?.clear();
     this.content = null;
     this.signature = null;
@@ -123,7 +188,6 @@ class PrivatePcCard extends HTMLElement {
   node(parent, tag, text = "") {
     const el = document.createElement(tag);
     el.textContent = text;
-    el.style.margin = "5px";
     parent.append(el);
     return el;
   }
@@ -138,7 +202,6 @@ class PrivatePcCard extends HTMLElement {
         await action();
         if (generation === this.generation) {
           this.message.textContent = "";
-          this.signature = null;
           await this.refresh();
         }
       } catch {
@@ -147,23 +210,86 @@ class PrivatePcCard extends HTMLElement {
         button.disabled = false;
       }
     };
+    return button;
+  }
+
+  copyField(parent, label, value) {
+    const row = this.node(parent, "div");
+    row.className = "copy";
+    const input = this.node(row, "input");
+    input.readOnly = true;
+    input.value = value;
+    input.setAttribute("aria-label", label);
+    input.onclick = () => input.select();
+    const copy = this.node(row, "button", this.labels.copy);
+    copy.type = "button";
+    copy.onclick = async () => {
+      const text = input.value;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (text === input.value) copy.textContent = this.labels.copied;
+      } catch {
+        input.focus();
+        input.select();
+        copy.textContent = this.labels.manual;
+      }
+    };
+    return { input, copy };
   }
 
   build() {
-    const card = this.node(this, "ha-card");
-    card.style.cssText = "padding:16px;overflow-wrap:anywhere;display:block";
-    this.node(card, "h2", this.labels.title);
-    this.node(card, "div", this.labels.user + " · " + this.ha.user.id);
-    const output = this.node(card, "code");
-    this.button(card, this.labels.pair, async () => {
+    this.view = this.shadowRoot || this.attachShadow({ mode: "open" });
+    this.node(this.view, "style", privatePcStyles);
+    const card = this.node(this.view, "ha-card");
+    const top = this.node(card, "header");
+    this.node(top, "h2", this.labels.title);
+    const pairing = this.node(card, "div");
+    pairing.className = "pairing";
+    pairing.hidden = true;
+    this.node(pairing, "strong", this.labels.code);
+    const output = this.copyField(pairing, this.labels.code, "");
+    this.node(pairing, "small", this.labels.pairingHint);
+    this.button(top, this.labels.pair, async () => {
+      const generation = this.generation;
       const { code } = await this.call("start");
-      output.textContent = code;
+      if (generation !== this.generation) return;
+      output.input.value = code;
+      output.copy.textContent = this.labels.copy;
+      pairing.hidden = false;
       clearTimeout(this.codeTimer);
-      this.codeTimer = setTimeout(() => { output.textContent = ""; }, 120000);
-    });
-    this.node(card, "small", this.labels.hint);
+      this.codeTimer = setTimeout(() => {
+        output.input.value = "";
+        pairing.hidden = true;
+      }, 120000);
+    }).className = "primary";
     this.message = this.node(card, "div");
+    this.message.className = "note";
+    this.message.setAttribute("role", "status");
     this.content = this.node(card, "div");
+    const account = this.node(this.node(card, "footer"), "details");
+    this.node(account, "summary", this.labels.user);
+    this.copyField(account, this.labels.user, this.ha.user.id);
+  }
+
+  updatePc(device, value) {
+    const { status, controls, address, metrics } = this.fields.get(device);
+    const state = value.power && !["unknown", "awake"].includes(value.power) ? value.power : value.activity;
+    status.textContent = this.labels.activity[state] || (value.available ? this.labels.connected : this.labels.offline);
+    status.className = value.available ? "state live" : "state";
+    if (address) {
+      address.hidden = !value.ip;
+      address.textContent = value.ip ? this.labels.ip + " · " + value.ip : "";
+    }
+    for (const [key, output] of metrics) {
+      const raw = value[key];
+      let text = raw;
+      if (["power", "display"].includes(key)) text = this.labels.states[raw] || this.labels.activity[raw];
+      if (typeof raw === "boolean") text = raw ? this.labels.yes : this.labels.no;
+      if (key.startsWith("rule_")) output.parentElement.hidden = typeof raw !== "boolean";
+      if (output.textContent !== (text || this.labels.missing)) output.textContent = text || this.labels.missing;
+    }
+    controls.hidden = !value.available || !controls.children.length;
   }
 
   async refresh() {
@@ -181,34 +307,11 @@ class PrivatePcCard extends HTMLElement {
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
-        for (const [device, value] of rows) this.addPc(device, value);
+        if (!rows.length) this.node(this.content, "p", this.labels.empty);
+        rows.forEach(([device, value], i) => this.addPc(device, value, i + 1, rows.length));
         this.signature = signature;
       }
-      for (const [device, value] of rows) {
-        const { status, controls, address } = this.fields.get(device);
-        if (address) {
-          address.hidden = !value.ip;
-          address.textContent = value.ip ? this.labels.ip + " · " + value.ip : "";
-        }
-        status.textContent = value.available
-          ? [value.window, value.media].filter(Boolean).join(" · ") || this.labels.connected
-          : this.labels.offline;
-        if (value.activity) {
-          const state = !value.power || ["awake", "unknown"].includes(value.power) ? value.activity : value.power;
-          const label = this.labels.activity[state] || this.labels.activity.unknown;
-          status.textContent = value.available ? label + " · " + status.textContent : label;
-        }
-        const details = [];
-        for (const key of ["power", "display"]) {
-          const state = value[key];
-          if (state) details.push(this.label(key) + " · " + (this.labels.states[state] || this.labels.activity[state]));
-        }
-        for (const key of value.rights.filter(key => key.startsWith("rule_"))) {
-          if (typeof value[key] === "boolean") details.push(this.label(key) + " · " + (value[key] ? this.labels.yes : this.labels.no));
-        }
-        this.fields.get(device).info.textContent = details.join(" | ");
-        controls.hidden = !value.available;
-      }
+      for (const [device, value] of rows) this.updatePc(device, value);
     } catch {
       if (generation === this.generation) this.reset();
     } finally {
@@ -222,27 +325,51 @@ class PrivatePcCard extends HTMLElement {
   }
 
   permissions(parent, rights, selected = []) {
-    const boxes = rights.map(right => {
-      const label = this.node(parent, "label", this.label(right));
-      label.style.display = "block";
-      const box = this.node(label, "input");
-      box.type = "checkbox";
-      box.value = right;
-      box.checked = selected.includes(right);
-      return box;
-    });
+    const boxes = [];
+    const groups = { data: [], rules: [], commands: [] };
+    for (const right of rights) {
+      const group = right.startsWith("rule_") ? "rules" : ["play_pause", "lock"].includes(right) ? "commands" : "data";
+      groups[group].push(right);
+    }
+    for (const [group, keys] of Object.entries(groups)) {
+      if (!keys.length) continue;
+      this.node(parent, "div", this.labels[group]).className = "group";
+      if (group === "rules") this.node(parent, "small", this.labels.rulesHint);
+      const options = this.node(parent, "div");
+      options.className = "options";
+      for (const right of keys) {
+        const label = this.node(options, "label", group === "rules"
+          ? this.labels.result + " " + right.slice(5) : this.label(right));
+        label.className = "option";
+        const box = this.node(label, "input");
+        box.type = "checkbox";
+        box.value = right;
+        box.checked = selected.includes(right);
+        boxes.push(box);
+      }
+    }
     return () => boxes.filter(box => box.checked).map(box => box.value);
   }
 
-  addPc(device, value) {
+  addPc(device, value, index, count) {
     const section = this.node(this.content, "section");
-    const title = (value.name || "PC") + " · " + device.slice(-8);
-    this.node(section, "h3", title);
+    const title = value.name || (count === 1 && value.grants ? this.labels.myPc : "PC " + index);
+    const header = this.node(section, "header");
+    this.node(header, "h3", title);
+    const status = this.node(header, "span");
     const address = value.grants || value.rights.includes("ip") ? this.node(section, "small") : null;
-    const status = this.node(section, "p");
+    const grid = this.node(section, "dl");
+    const metrics = new Map();
+    for (const key of ["power", "display", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
+      if (!value.rights.includes(key)) continue;
+      const entry = this.node(grid, "div");
+      if (["window", "media"].includes(key)) entry.className = "wide";
+      this.node(entry, "dt", this.label(key));
+      metrics.set(key, this.node(entry, "dd"));
+    }
     const controls = this.node(section, "div");
-    const info = this.node(section, "div");
-    this.fields.set(device, { status, controls, address, info });
+    controls.className = "actions";
+    this.fields.set(device, { status, controls, address, metrics, title });
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
       if (value.rights.includes(action)) this.button(controls, text, () => {
         if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
@@ -260,7 +387,7 @@ class PrivatePcCard extends HTMLElement {
     if (Array.isArray(value.automation)) {
       const options = this.node(section, "details");
       this.node(options, "summary", this.labels.automation);
-      this.node(options, "code", device);
+      this.node(options, "small", this.labels.infoHint);
       const chosen = this.permissions(options, value.rights, value.automation);
       this.button(options, this.labels.apply, () => {
         const rights = chosen();
@@ -277,12 +404,14 @@ class PrivatePcCard extends HTMLElement {
     }
     const details = this.node(section, "details");
     this.node(details, "summary", this.labels.manage);
+    this.node(details, "small", this.labels.accessHint);
     for (const [recipient, rights] of Object.entries(value.grants)) {
       const row = this.node(details, "div", recipient + " · " + rights.map(right => this.label(right)).join(", "));
       this.button(row, this.labels.revoke, () => this.call("grant", { device, recipient, rights: [] }));
     }
     const input = this.node(details, "input");
     input.placeholder = this.labels.recipient;
+    input.setAttribute("aria-label", this.labels.recipient);
     const chosen = this.permissions(details, value.rights);
     this.button(details, this.labels.replace, () => {
       const rights = chosen();
@@ -291,10 +420,19 @@ class PrivatePcCard extends HTMLElement {
           this.labels.confirmGrant].join("\n"))) return;
       return this.call("grant", { device, recipient, rights });
     });
-    this.button(details, this.labels.unpair, () => {
+    const connection = this.node(section, "details");
+    this.node(connection, "summary", this.labels.more);
+    this.node(connection, "small", this.labels.deviceId);
+    this.copyField(connection, this.labels.deviceId, device);
+    this.button(connection, this.labels.unpair, () => {
       if (confirm(this.labels.confirmUnpair + "\n" + title)) return this.call("forget", { device });
-    });
+    }).className = "danger";
   }
+}
+
+function pickerLabels() {
+  const locale = document.querySelector?.("home-assistant")?.hass?.language || document.documentElement?.lang || globalThis.navigator?.language || "en";
+  return /^es(?:[-_]|$)/i.test(locale) ? privatePcLabels.es : privatePcLabels.en;
 }
 
 if (!customElements.get("private-pc-card")) {
@@ -302,7 +440,8 @@ if (!customElements.get("private-pc-card")) {
   globalThis.customCards ??= [];
   globalThis.customCards.push({
     type: "private-pc-card",
-    name: "HASS.Agent · Private PCs",
+    get name() { return "HASS.Agent · " + pickerLabels().title; },
+    get description() { return pickerLabels().description; },
     preview: false,
   });
 }
