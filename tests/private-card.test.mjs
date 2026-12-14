@@ -15,11 +15,13 @@ class Element {
   text() { if (this.shadowRoot) return this.shadowRoot.text(); return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
 }
 
-let Card;
+const elements = new Map();
 globalThis.HTMLElement = Element;
-globalThis.customElements = { define: (_, type) => { Card = type; }, get: () => Card };
-globalThis.document = { hidden: false, createElement: () => new Element() };
+globalThis.customElements = { define: (key, type) => elements.set(key, type), get: key => elements.get(key) };
+globalThis.document = { hidden: false, createElement: key => new (elements.get(key) || Element)() };
 await import("../custom_components/hass_agent/private-pc-card.js");
+
+const Card = elements.get("private-pc-card");
 
 test("the bundled card registers once in the dashboard picker", async () => {
   const original = Card;
@@ -112,7 +114,7 @@ test("owner can opt in to sharing activity without sending titles", async () => 
   }};
   await flush();
   assert.match(card.text(), /Reproduciendo/);
-  const button = card.content.children[0].children.find(el => el.textContent === "Compartir actividad con Home Assistant");
+  const button = card.fields.get("pc").settings.children.find(el => el.textContent === "Compartir actividad con Home Assistant");
   globalThis.confirm = () => true;
   try {
     await button.onclick();
@@ -140,7 +142,7 @@ test("rename targets one PC even when both report the same connection IP", async
     assert.doesNotMatch(card.text(), /aaaa1111/);
     assert.match(card.text(), /PC 2/);
     assert.equal(card.fields.get("bbbb2222").address.textContent, "IP de conexión · " + ip);
-    const editor = card.content.children[1].children.find(el => el.text().includes("Cambiar nombre"));
+    const editor = card.fields.get("bbbb2222").settings.children.find(el => el.text().includes("Cambiar nombre"));
     const input = editor.children[1].children[0];
     input.value = "  Estudio  ";
     ip = undefined;
@@ -172,7 +174,7 @@ test("the owner must confirm new automation fields without granting the rest", a
   try {
     assert.match(card.text(), /Regla local 1 Sí/);
     const choose = () => {
-      const panel = card.content.children[0].children.find(el => el.text().includes("Permisos para automatizaciones"));
+      const panel = card.fields.get("pc").settings.children.find(el => el.text().includes("Permisos para automatizaciones"));
       panel.all().find(el => el.value === "rule_1").checked = true;
       return panel.children.at(-1).onclick();
     };
@@ -260,4 +262,85 @@ test("Spanish live view updates titles and permission labels without exposing ra
     assert.doesNotMatch(card.content.text(), /Firefox|Documental/);
     assert.ok(card.fields.get("abcd1234").metrics.get("rule_1").parentElement.hidden);
   } finally { card.reset(); }
+});
+
+const twoComputers = () => ({
+  ...owner, language: "es", callWS: async ({ op, device }) => {
+    if (op === "list") return ["a", "b"];
+    if (op === "choices") return [{ device: "a", name: "Lenovo" }, { device: "b", name: "Studio" }];
+    return { available: true, rights: ["media"], name: device === "a" ? "Lenovo" : "Studio",
+      grants: device === "a" ? {} : undefined };
+  }
+});
+
+test("full view filters by ID, keeps the choice during refresh and hides settings from guests", async () => {
+  const card = new Card();
+  try {
+    card.hass = twoComputers();
+    await flush();
+    assert.deepEqual(card.selector.children.map(el => el.textContent), ["Todos los PC", "Lenovo", "Studio"]);
+    const a = card.fields.get("a");
+    assert.equal(card.fields.get("b").gear, undefined);
+    assert.ok(a.settings.hidden);
+    a.gear.onclick();
+    assert.equal(a.settings.hidden, false);
+    card.selector.value = "b";
+    card.selector.onchange();
+    await card.refresh();
+    assert.ok(a.section.hidden && a.settings.hidden);
+    assert.equal(card.fields.get("b").section.hidden, false);
+    card.selector.value = "";
+    card.selector.onchange();
+    assert.equal(a.section.hidden, false);
+  } finally { card.reset(); }
+});
+
+test("compact rows expand independently of settings", async () => {
+  const card = new Card();
+  try {
+    card.setConfig(Card.getStubConfig());
+    card.hass = twoComputers();
+    await flush();
+    const a = card.fields.get("a");
+    assert.ok(a.body.hidden);
+    a.summary.onclick();
+    await card.refresh();
+    assert.equal(a.body.hidden, false);
+    assert.ok(a.settings.hidden && card.fields.get("b").body.hidden);
+  } finally { card.reset(); }
+});
+
+test("individual mode reads only its chosen PC and never falls back to a different PC", async () => {
+  const card = new Card();
+  const ha = twoComputers();
+  const reads = [];
+  try {
+    card.setConfig({ mode: "individual", device: "b" });
+    card.hass = { ...ha, callWS: msg => {
+      if (msg.op === "read") reads.push(msg.device);
+      return ha.callWS(msg);
+    }};
+    await flush();
+    assert.deepEqual(reads, ["b"]);
+    assert.equal(card.selector, null);
+    card.setConfig({ mode: "individual", device: "gone" });
+    await flush();
+    assert.match(card.content.text(), /PC no disponible/);
+    assert.deepEqual(reads, ["b"]);
+  } finally { card.reset(); }
+});
+
+test("editor emits only the selected ID and mode alongside existing settings", async () => {
+  const editor = Card.getConfigElement();
+  editor.dispatchEvent = event => { editor.last = event.detail.config; };
+  editor.setConfig({ type:"custom:private-pc-card", mode:"individual" });
+  editor.hass = twoComputers();
+  await flush();
+  const select = editor.shadowRoot.children.at(-1).children[0];
+  assert.equal(select.children[2].textContent, "Studio");
+  select.value = "b";
+  select.onchange();
+  assert.deepEqual(editor.last, { type:"custom:private-pc-card", mode:"individual", device:"b" });
+  editor.change("compact");
+  assert.deepEqual(editor.last, { type:"custom:private-pc-card", mode:"compact" });
 });

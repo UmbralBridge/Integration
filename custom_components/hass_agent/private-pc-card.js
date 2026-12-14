@@ -1,6 +1,8 @@
 // No private values in card configuration, HTML markup or persistent browser storage.
 const privatePcLabels = {
   en: {
+    mode: "Display mode", compact: "Compact", full: "Full", individual: "Individual",
+    choose: "Select a PC", all: "All PCs", settings: "Settings", unavailable: "PC unavailable",
     copy: "Copy", copied: "Copied", manual: "Select the text and copy it manually.",
     code: "Pairing code", deviceId: "PC ID", myPc: "My PC", empty: "Pair a PC to view its status here.",
     more: "Connection details", missing: "Not available", rules: "Local rules", data: "Information",
@@ -45,6 +47,8 @@ const privatePcLabels = {
     media: "Media title",
   },
   es: {
+    mode: "Modo de visualización", compact: "Compacto", full: "Completo", individual: "Individual",
+    choose: "Selecciona un PC", all: "Todos los PC", settings: "Configuración", unavailable: "PC no disponible",
     copy: "Copiar", copied: "Copiado", manual: "Selecciona el texto y cópialo manualmente.",
     code: "Código de vinculación", deviceId: "ID del PC", myPc: "Mi PC", empty: "Vincula un PC para ver su estado aquí.",
     more: "Detalles de conexión", missing: "Sin datos", rules: "Reglas locales", data: "Información",
@@ -135,16 +139,137 @@ const privatePcStyles = `
   .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr)); gap:0 12px; }
   .group { margin:12px 0 0; font-size:13px; font-weight:600; color:var(--sub); }
   .note { color:var(--error-color,#ed6259); }
+  select { display:block; width:100%; margin:8px 0 16px; padding:10px; font:inherit;
+    border:1px solid var(--divider-color,#8886); border-radius:10px; color:var(--primary-text-color,inherit);
+    background:var(--card-background-color,Canvas); text-overflow:ellipsis; }
+  ha-card > select { margin:16px 0 0; }
+  .pc-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+  .summary { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
+    gap:5px; width:100%; text-align:left; padding:5px 0; border:0; }
+  .summary strong { font-size:16px; flex:1; }
+  .summary .state { margin-left:auto; }
+  .summary .arrow { color:var(--sub); font-size:18px; }
+  .gear { border:0; color:var(--sub); padding:0; width:40px; height:40px; font-size:23px; }
+  .gear[aria-expanded=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); }
+  section.compact { margin:0; padding:8px 0; }
+  section.compact:first-child { margin-top:14px; }
+  .settings { padding:10px 0 0; }
   footer { margin-top:0; }
   @media (max-width:360px) { ha-card { padding:12px; } }
 `;
 
-class PrivatePcCard extends HTMLElement {
-  setConfig() {}
+const modes = ["compact", "individual", "full"];
+
+function pcLabels(hass) {
+  const language = hass.language || hass.locale?.language || hass.config?.language || "en";
+  return /^es(?:[-_]|$)/i.test(language) ? privatePcLabels.es : privatePcLabels.en;
+}
+
+function pcNames(entries, labels) {
+  const names = entries.map(({ name }, i) => name || (entries.length === 1 ? labels.myPc : "PC " + (i + 1)));
+  return names.map((name, i) => names.indexOf(name) === names.lastIndexOf(name) ? name : name + " · " + (i + 1));
+}
+
+function addOption(select, value, text) {
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = text;
+  select.append(option);
+}
+
+class PrivatePcEditor extends HTMLElement {
+  generation = 0;
+
+  setConfig(config) {
+    this.config = { ...config };
+    this.render();
+  }
 
   set hass(value) {
-    const locale = value.language || value.locale?.language || value.config?.language || "en";
-    const labels = /^es(?:[-_]|$)/i.test(locale) ? privatePcLabels.es : privatePcLabels.en;
+    const changed = this.ha?.user.id !== value.user.id || this.ha?.connection !== value.connection
+      || this.labels !== pcLabels(value);
+    this.ha = value;
+    this.labels = pcLabels(value);
+    if (changed) this.render();
+  }
+
+  connectedCallback() { this.render(); }
+  disconnectedCallback() {
+    this.generation++;
+    this.shadowRoot?.replaceChildren();
+  }
+
+  change(mode, device) {
+    const config = { ...this.config, mode };
+    if (mode === "individual" && device) config.device = device;
+    else delete config.device;
+    this.setConfig(config);
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config }, bubbles: true, composed: true,
+    }));
+  }
+
+  async render() {
+    if (!this.isConnected || !this.config || !this.ha) return;
+    const generation = ++this.generation;
+    const root = this.shadowRoot || this.attachShadow({ mode: "open" });
+    root.replaceChildren();
+    const style = document.createElement("style");
+    style.textContent = privatePcStyles;
+    root.append(style);
+    const field = text => {
+      const label = document.createElement("label");
+      label.textContent = text;
+      const select = document.createElement("select");
+      label.append(select);
+      root.append(label);
+      return select;
+    };
+    const mode = field(this.labels.mode);
+    for (const key of modes) addOption(mode, key, this.labels[key]);
+    mode.value = this.config.mode || "full";
+    mode.onchange = () => this.change(mode.value);
+    if (mode.value !== "individual") return;
+    const pc = field(this.labels.choose);
+    pc.disabled = true;
+    try {
+      const entries = await this.ha.callWS({ type: "hass_agent/private", op: "choices" });
+      if (generation !== this.generation) return;
+      const names = pcNames(entries, this.labels);
+      addOption(pc, "", this.config.device ? this.labels.unavailable : this.labels.choose);
+      entries.forEach(({ device }, i) => addOption(pc, device, names[i]));
+      pc.value = entries.some(entry => entry.device === this.config.device) ? this.config.device : "";
+      pc.disabled = !entries.length;
+      pc.onchange = () => this.change("individual", pc.value);
+    } catch {
+      if (generation === this.generation) addOption(pc, "", this.labels.error);
+    }
+  }
+}
+
+class PrivatePcCard extends HTMLElement {
+  mode = "full";
+  filter = "";
+  expanded = new Set();
+
+  static getConfigElement() { return document.createElement("private-pc-editor"); }
+  static getStubConfig() { return { mode: "compact" }; }
+
+  setConfig(config) {
+    const mode = config.mode ?? "full";
+    if (!modes.includes(mode)) throw new Error("Invalid PC card mode");
+    const device = mode === "individual" ? config.device || "" : "";
+    if (mode === this.mode && device === this.device) return;
+    this.mode = mode;
+    this.device = device;
+    this.filter = "";
+    this.reset();
+    if (this.ha && this.isConnected) this.refresh();
+  }
+
+  set hass(value) {
+    const labels = pcLabels(value);
+    if (this.ha?.user.id !== value.user.id) this.filter = "";
     if (this.labels !== labels || this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id) {
       this.labels = labels;
       this.reset();
@@ -177,6 +302,8 @@ class PrivatePcCard extends HTMLElement {
     clearTimeout(this.codeTimer);
     this.shadowRoot?.replaceChildren();
     this.fields?.clear();
+    this.expanded.clear();
+    this.selector = null;
     this.content = null;
     this.signature = null;
   }
@@ -266,10 +393,29 @@ class PrivatePcCard extends HTMLElement {
     this.message = this.node(card, "div");
     this.message.className = "note";
     this.message.setAttribute("role", "status");
+    if (this.mode === "full") {
+      this.selector = this.node(card, "select");
+      this.selector.hidden = true;
+      this.selector.setAttribute("aria-label", this.labels.choose);
+      this.selector.onchange = () => {
+        this.filter = this.selector.value;
+        this.applyFilter();
+      };
+    }
     this.content = this.node(card, "div");
     const account = this.node(this.node(card, "footer"), "details");
     this.node(account, "summary", this.labels.user);
     this.copyField(account, this.labels.user, this.ha.user.id);
+  }
+
+  applyFilter() {
+    for (const [id, item] of this.fields) {
+      item.section.hidden = !!this.filter && id !== this.filter;
+      if (item.section.hidden && item.settings) {
+        item.settings.hidden = true;
+        item.gear.setAttribute("aria-expanded", "false");
+      }
+    }
   }
 
   updatePc(device, value) {
@@ -299,7 +445,9 @@ class PrivatePcCard extends HTMLElement {
     if (!this.content) this.build();
     try {
       const ids = await this.call("list");
-      const rows = await Promise.all(ids.map(async device => [device, await this.call("read", { device })]));
+      if (generation !== this.generation) return;
+      const selected = this.mode === "individual" ? ids.filter(id => id === this.device) : ids;
+      const rows = await Promise.all(selected.map(async device => [device, await this.call("read", { device })]));
       if (generation !== this.generation) return;
       clearTimeout(this.expiry);
       this.expiry = setTimeout(() => this.reset(), 5500);
@@ -307,8 +455,19 @@ class PrivatePcCard extends HTMLElement {
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
-        if (!rows.length) this.node(this.content, "p", this.labels.empty);
-        rows.forEach(([device, value], i) => this.addPc(device, value, i + 1, rows.length));
+        const names = pcNames(rows.map(([, value]) => value), this.labels);
+        if (!rows.length) this.node(this.content, "p", this.mode !== "individual" ? this.labels.empty
+          : this.device ? this.labels.unavailable : this.labels.choose);
+        if (this.selector) {
+          this.selector.replaceChildren();
+          addOption(this.selector, "", this.labels.all);
+          rows.forEach(([id], i) => addOption(this.selector, id, names[i]));
+          if (!ids.includes(this.filter)) this.filter = "";
+          this.selector.value = this.filter;
+          this.selector.hidden = !rows.length;
+        }
+        rows.forEach(([device, value], i) => this.addPc(device, value, names[i]));
+        this.applyFilter();
         this.signature = signature;
       }
       for (const [device, value] of rows) this.updatePc(device, value);
@@ -351,14 +510,33 @@ class PrivatePcCard extends HTMLElement {
     return () => boxes.filter(box => box.checked).map(box => box.value);
   }
 
-  addPc(device, value, index, count) {
+  addPc(device, value, title) {
     const section = this.node(this.content, "section");
-    const title = value.name || (count === 1 && value.grants ? this.labels.myPc : "PC " + index);
+    const compact = this.mode === "compact";
+    if (compact) section.className = "compact";
     const header = this.node(section, "header");
-    this.node(header, "h3", title);
-    const status = this.node(header, "span");
-    const address = value.grants || value.rights.includes("ip") ? this.node(section, "small") : null;
-    const grid = this.node(section, "dl");
+    header.className = "pc-head";
+    const summary = this.node(header, compact ? "button" : "div");
+    summary.className = "summary";
+    this.node(summary, compact ? "strong" : "h3", title);
+    const status = this.node(summary, "span");
+    const body = this.node(section, "div");
+    if (compact) {
+      summary.type = "button";
+      const arrow = this.node(summary, "span");
+      arrow.className = "arrow";
+      const show = open => {
+        body.hidden = !open;
+        summary.setAttribute("aria-expanded", String(open));
+        arrow.textContent = open ? "▾" : "▸";
+        if (open) this.expanded.add(device);
+        else this.expanded.delete(device);
+      };
+      show(this.expanded.has(device));
+      summary.onclick = () => show(body.hidden);
+    }
+    const address = value.grants || value.rights.includes("ip") ? this.node(body, "small") : null;
+    const grid = this.node(body, "dl");
     const metrics = new Map();
     for (const key of ["power", "display", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
@@ -367,9 +545,10 @@ class PrivatePcCard extends HTMLElement {
       this.node(entry, "dt", this.label(key));
       metrics.set(key, this.node(entry, "dd"));
     }
-    const controls = this.node(section, "div");
+    const controls = this.node(body, "div");
     controls.className = "actions";
-    this.fields.set(device, { status, controls, address, metrics, title });
+    const item = { status, controls, address, metrics, title, section, body, summary };
+    this.fields.set(device, item);
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
       if (value.rights.includes(action)) this.button(controls, text, () => {
         if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
@@ -377,7 +556,22 @@ class PrivatePcCard extends HTMLElement {
       });
     }
     if (!value.grants) return;
-    const rename = this.node(section, "details");
+    const gear = this.node(header, "button", "⚙︎");
+    gear.type = "button";
+    gear.className = "gear";
+    gear.title = this.labels.settings + " · " + title;
+    gear.setAttribute("aria-label", gear.title);
+    gear.setAttribute("aria-expanded", "false");
+    const settings = this.node(section, "div");
+    settings.className = "settings";
+    settings.hidden = true;
+    item.gear = gear;
+    item.settings = settings;
+    gear.onclick = () => {
+      settings.hidden = !settings.hidden;
+      gear.setAttribute("aria-expanded", String(!settings.hidden));
+    };
+    const rename = this.node(settings, "details");
     this.node(rename, "summary", this.labels.rename);
     const name = this.node(this.node(rename, "label", this.labels.name), "input");
     name.maxLength = 64;
@@ -385,7 +579,7 @@ class PrivatePcCard extends HTMLElement {
     name.value = value.name || "";
     this.button(rename, this.labels.save, () => this.call("rename", { device, name: name.value.trim() }));
     if (Array.isArray(value.automation)) {
-      const options = this.node(section, "details");
+      const options = this.node(settings, "details");
       this.node(options, "summary", this.labels.automation);
       this.node(options, "small", this.labels.infoHint);
       const chosen = this.permissions(options, value.rights, value.automation);
@@ -396,13 +590,13 @@ class PrivatePcCard extends HTMLElement {
         return this.call("automation", { device, rights });
       });
     } else if (typeof value.shared === "boolean") {
-      this.button(section, value.shared ? this.labels.unpublish : this.labels.publish, () => {
+      this.button(settings, value.shared ? this.labels.unpublish : this.labels.publish, () => {
         if (value.shared || confirm(this.labels.warning)) {
           return this.call("sharing", { device, shared: !value.shared });
         }
       });
     }
-    const details = this.node(section, "details");
+    const details = this.node(settings, "details");
     this.node(details, "summary", this.labels.manage);
     this.node(details, "small", this.labels.accessHint);
     for (const [recipient, rights] of Object.entries(value.grants)) {
@@ -420,7 +614,7 @@ class PrivatePcCard extends HTMLElement {
           this.labels.confirmGrant].join("\n"))) return;
       return this.call("grant", { device, recipient, rights });
     });
-    const connection = this.node(section, "details");
+    const connection = this.node(settings, "details");
     this.node(connection, "summary", this.labels.more);
     this.node(connection, "small", this.labels.deviceId);
     this.copyField(connection, this.labels.deviceId, device);
@@ -434,6 +628,8 @@ function pickerLabels() {
   const locale = document.querySelector?.("home-assistant")?.hass?.language || document.documentElement?.lang || globalThis.navigator?.language || "en";
   return /^es(?:[-_]|$)/i.test(locale) ? privatePcLabels.es : privatePcLabels.en;
 }
+
+if (!customElements.get("private-pc-editor")) customElements.define("private-pc-editor", PrivatePcEditor);
 
 if (!customElements.get("private-pc-card")) {
   customElements.define("private-pc-card", PrivatePcCard);

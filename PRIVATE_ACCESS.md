@@ -16,6 +16,14 @@ If the beta is unavailable, use the release archive instead. Extract it to an em
 4. Use the same account to manage the PC. **Unpair** revokes the credential, including on the next report of an open connection. Without a saved credential, unpair the previous entry and generate a new code after stopping the session. A new pairing creates a new device ID. Review any automations that reference the old sensor.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
 
+## Dashboard views
+
+Choose a view in the visual card editor. The gear next to each PC opens its owner settings, including renaming, automation permissions, access grants and connection details.
+
+- **Compact** (`mode: compact`) lists every available PC with its status. Expand rows independently to see details and controls. This is the default for new cards added through the picker.
+- **Full** (`mode: full`) shows all PCs with details. Use the dropdown to focus on one PC without changing the shared dashboard. Existing cards without a mode keep this view.
+- **Individual** (`mode: individual`) shows only the PC selected in the editor. For YAML, set `device` to the permanent PC ID. Renaming the PC preserves the selection. If access is revoked, the card does not substitute another PC.
+
 ## Scope
 
 The same account can pair multiple PCs. Complete each pairing before generating another code. In **Rename PC**, enter up to 64 printable characters and choose **Save name**. Save an empty name to restore the default. The heading shows the saved name or a temporary label. Use **Connection details** to copy the permanent ID. The last eight characters identify the shared sensor. Renaming preserves permissions, pending commands and automation references.

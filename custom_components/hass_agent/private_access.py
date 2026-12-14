@@ -294,6 +294,14 @@ async def handle_private(hass, access, store, user, msg):
     op = msg["op"]
     if op == "start":
         return {"code": access.start(user)}
+    if op == "choices":
+        # The dashboard editor needs labels, never titles or sensor values.
+        choices = []
+        for key, pc in access.devices.items():
+            rights = access.rights(user, key)
+            if rights and await active_user(hass, pc["owner"]):
+                choices.append({"device": key, "name": pc.get("name", "") if "name" in rights else ""})
+        return choices
     if op == "list":
         return [key for key in access.devices if access.rights(user, key)]
 

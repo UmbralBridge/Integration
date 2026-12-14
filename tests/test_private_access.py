@@ -104,6 +104,16 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.call("owner", "read"))["available"])
         self.assertIsNone((await self.report())["action"])
 
+    async def test_picker_only_returns_authorized_labels(self):
+        await self.call("owner", "rename", name="Study")
+        self.assertEqual(await self.call("admin", "choices"), [])
+        await self.share("media")
+        self.assertEqual(await self.call("guest", "choices"), [{"device": "desktop", "name": ""}])
+        await self.share("name")
+        self.assertEqual(await self.call("guest", "choices"), [{"device": "desktop", "name": "Study"}])
+        self.users["owner"].is_active = False
+        self.assertEqual(await self.call("guest", "choices"), [])
+
     async def test_no_admin_override(self):
         self.assertEqual((await self.call("owner", "read"))["window"], "Document")
         for user in ("agent", "guest", "admin"):
