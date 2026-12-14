@@ -2,6 +2,16 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.2
+
+Private PC integration for [Windows 10.15.0-beta.2](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.2). Install this integration first, restart Home Assistant and refresh the dashboard. See [Private access](https://github.com/genio720/HASS.Agent.NET10-Integration/blob/v10.15.0-beta.2/PRIVATE_ACCESS.md).
+
+- Pair multiple PCs from one account using one-time codes. Rename PCs and view their connection addresses.
+- Grant access per user and PC. Select separate fields and commands for automations, including four local rule results.
+- Existing activity sharing keeps its original scope. Published fields may appear in history and automation traces. Keep titles private unless you intend to share them.
+
+For beta 1 migrations, unpair the old entry, revoke the old transport token and pair again. Check any automation references to the previous sensor.
+
 ## 10.15.0-beta.1
 
 First private preview of the genio720 fork. Use it with [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1). See [Private access](PRIVATE_ACCESS.md) for installation and testing.
