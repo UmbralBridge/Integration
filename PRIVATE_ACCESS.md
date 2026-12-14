@@ -1,10 +1,10 @@
 # Private access (preview)
 
-Use [Windows 10.15.0-beta.1](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1) with this preview on a test instance of Home Assistant 2026.6 or newer. Back up your configuration first. This fork shares the upstream `hass_agent` domain. Do not install both together. Live pairing and PC control still need testing.
+Use a matching Windows build with device pairing support on a test instance of Home Assistant 2026.6 or newer. Back up your configuration first. This fork shares the upstream `hass_agent` domain. Do not install both together. Live pairing and PC control still need testing.
 
 ## Install from the Marketplace
 
-After the beta is published, open **Settings > Marketplace > Add from link** and enter `https://github.com/genio720/HASS.Agent.NET10-Integration`. Connect GitHub when prompted and choose **Integration** if asked. This is a custom repository. Check that the selected version is **v10.15.0-beta.1** before installing. The default branch `main` tracks the conventional upstream integration. Do not install that branch for private access.
+After the matching release is published, open **Settings > Marketplace > Add from link** and enter `https://github.com/genio720/HASS.Agent.NET10-Integration`. Connect GitHub when prompted and choose **Integration** if asked. This is a custom repository. The v10.15.0-beta.1 release predates device credentials. Update the integration before Windows. The default branch `main` tracks the conventional upstream integration. Do not install that branch for private access.
 
 If the beta is unavailable, use the release archive instead. Extract it to an empty directory and copy only `custom_components/hass_agent` into the configuration's `custom_components` directory. The card ships inside that directory. Remove any old dashboard resource pointing to `/local/private-pc-card.js` to avoid loading a stale copy.
 
@@ -12,13 +12,15 @@ If the beta is unavailable, use the release archive instead. Extract it to an em
 
 1. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method.
 2. Reload the browser after setup. Add **HASS.Agent · Private PCs** from the dashboard card picker or add a manual card with `type: custom:private-pc-card`. The integration registers the module automatically. The card contains no credentials.
-3. Create a dedicated non-admin Home Assistant user for the Windows connection. This account still has the normal Home Assistant user permissions. Use its long-lived token only in the Windows form.
-4. As the human owner, select **Pair a PC**. Enter the code on your own Windows desktop after launching the Windows app normally. The code expires in two minutes and works once. The owner account and PC account must differ.
+3. Sign in with your usual Home Assistant account and choose **Pair a PC**. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Save and connect on startup** for persistent pairing. No Home Assistant account token is needed.
+4. Use the same account to manage the PC. **Unpair** revokes the credential, including on the next report of an open connection. Without a saved credential, unpair the previous entry and generate a new code after stopping the session. A new pairing creates a new device ID. Review any automations that reference the old sensor.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
 
 ## Scope
 
-The card reads private replies every two seconds. The agent sends window and media titles directly over WSS. The private registry stores device IDs, account IDs, grants and the activity sharing preference. Activity sharing is off by default. The agent retains the token in memory for reconnects until the private connection is stopped. Legacy entries cannot start conventional transports. Remove the old Windows service before upgrading. Stop any other publishers separately. Previously recorded history and retained MQTT messages are unaffected.
+The card reads private replies every two seconds. The agent sends window and media titles directly over WSS. The private registry stores device IDs, account IDs, grants and the activity sharing preference. Activity sharing is off by default. The native client connects to `/api/hass_agent/device` over WSS. The first frame exchanges the code for a random 256-bit credential, or resumes a pairing. Only a SHA-256 digest is persisted on the server. The device can report its own status and receive authorized actions. Dashboard requests still use the authenticated Home Assistant WebSocket.
+
+Older beta clients can still use the separate transport account. When migrating, unpair the old PC, revoke the old account token in Home Assistant and pair again. Legacy entries cannot start conventional transports. Remove the old Windows service before upgrading. Stop any other publishers separately. Previously recorded history and retained MQTT messages are unaffected.
 
 An administrator has no implicit grant. The server, dashboard resources and Windows account must be trusted. Server operators can inspect traffic or change the code. Keep debug logging disabled. Revocation stops new reads and pending commands, but cannot recall previous responses or commands already delivered. Offline data expires after eight seconds on the server. A disconnected or hidden card clears its display. The card cannot report whether Windows successfully executed a command.
 

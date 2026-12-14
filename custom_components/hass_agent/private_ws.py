@@ -4,18 +4,93 @@ import asyncio
 from pathlib import Path
 
 import voluptuous as vol
+from aiohttp import WSMsgType, web
 from homeassistant.components import frontend, websocket_api
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .private_access import ACTIVITY, DISPLAY, POWER, COMMANDS, RIGHTS, PrivateAccess, handle_private
+from .private_access import (
+    ACTIVITY, COMMANDS, DISPLAY, POWER, RIGHTS, PrivateAccess,
+    device_report, handle_private, open_device,
+)
 
 KEY = "hass_agent.private"
 CARD_URL = "/hass_agent/private-pc-card.js"
 IDENTIFIER = vol.All(str, vol.Match(r"^[a-f0-9]{32}\Z"))
 TITLE = vol.All(str, vol.Length(max=512))
+
+
+HELLO = vol.Any(
+    {vol.Required("type"): "pair", vol.Required("code"): IDENTIFIER},
+    {vol.Required("type"): "resume", vol.Required("credential"): vol.All(str, vol.Match(r"^[a-f0-9]{64}\Z"))},
+)
+REPORT = vol.Schema({
+    "type": "hass_agent/private",
+    "op": "report",
+    "device": IDENTIFIER,
+    "id": vol.All(int, vol.Range(min=1)),
+    "activity": vol.In(ACTIVITY),
+    "power": vol.In(POWER),
+    "display": vol.In(DISPLAY),
+    "unlocked": bool,
+    "window": TITLE,
+    "media": TITLE,
+}, required=True)
+
+
+class DeviceView(HomeAssistantView):
+    """Dedicated native client socket. Authenticate the first frame instead of an HA user."""
+
+    url = "/api/hass_agent/device"
+    name = "api:hass_agent:device"
+    requires_auth = False
+
+    def __init__(self, hass):
+        self.hass = hass
+        self.pending = 0
+
+    async def get(self, request):
+        if "Origin" in request.headers or request.query_string:
+            raise web.HTTPForbidden
+        access, store, lock = self.hass.data[KEY]
+        if not access.enabled or self.pending >= 16:
+            raise web.HTTPServiceUnavailable
+        ws = web.WebSocketResponse(max_msg_size=16384, compress=False, timeout=2)
+        self.pending += 1
+        try:
+            try:
+                await ws.prepare(request)
+                async with asyncio.timeout(10):
+                    await ws.send_json({"type": "device_auth_required"})
+                    frame = await ws.receive()
+                    if frame.type != WSMsgType.TEXT:
+                        raise PermissionError
+                    hello = HELLO(frame.json())
+                    del frame
+                async with lock:
+                    session, reply = await open_device(self.hass, access, store, hello)
+                await ws.send_json(reply)
+                del hello, reply
+            finally:
+                self.pending -= 1
+            while True:
+                frame = await ws.receive(timeout=30)
+                if frame.type != WSMsgType.TEXT:
+                    break
+                msg = REPORT(frame.json())
+                async with lock:
+                    result = await device_report(self.hass, access, session, msg)
+                await ws.send_json({"type": "result", "id": msg["id"], "success": True, "result": result})
+                del msg, frame
+        except (PermissionError, ValueError, TypeError, vol.Invalid, TimeoutError, RecursionError):
+            if ws.prepared and not ws.closed:
+                await ws.send_json({"type": "device_denied"})
+        finally:
+            if ws.prepared:
+                await ws.close()
+        return ws
 
 
 async def async_register(hass, config):
@@ -30,6 +105,7 @@ async def async_register(hass, config):
     access = PrivateAccess(await store.async_load() or {})
     access.set_enabled(DOMAIN in config)
     hass.data[KEY] = (access, store, asyncio.Lock())
+    hass.http.register_view(DeviceView(hass))
     hass.async_create_task(async_load_platform(hass, "sensor", DOMAIN, {"private_activity": True}, config))
     websocket_api.async_register_command(hass, ws_private)
 

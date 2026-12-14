@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 from copy import deepcopy
+from hashlib import sha256
 from time import monotonic
 
 RIGHTS = ("window", "media", "play_pause", "lock")
@@ -136,7 +137,7 @@ class PrivateAccess:
         self.pending[device] = (user, action, monotonic() + 5)
 
     def report(self, agent, device, unlocked, window, media):
-        if self.devices.get(device, {}).get("agent") != agent:
+        if device not in self.devices or self.devices[device]["agent"] != agent:
             raise PermissionError
         if not unlocked:
             self.clear(device)
@@ -151,14 +152,87 @@ class PrivateAccess:
         return None
 
 
-async def handle_private(hass, access, store, user, msg):
-    async def active(uid):
-        account = await hass.auth.async_get_user(uid)
-        return account if account and account.is_active and not account.system_generated else None
+async def active_user(hass, uid):
+    account = await hass.auth.async_get_user(uid)
+    return account if account and account.is_active and not account.system_generated else None
 
+
+async def open_device(hass, access, store, hello):
+    """Exchange a single-use code or resume with a device-only bearer secret."""
     if not access.enabled:
         raise PermissionError
-    account = await active(user)
+    if hello["type"] == "pair":
+        credential = secrets.token_hex(32)
+        digest = sha256(credential.encode()).hexdigest()
+        device = digest[:32]
+        staged = PrivateAccess(deepcopy(access.devices))
+        staged.codes = access.codes
+        staged.pair(None, device, hello["code"])
+        pc = staged.devices[device]
+        if not await active_user(hass, pc["owner"]):
+            raise PermissionError
+        pc["credential_hash"] = digest
+        await store.async_save(staged.devices)
+        access.devices = staged.devices
+        return (device, digest), {"type": "device_ok", "device": device, "credential": credential}
+
+    digest = sha256(hello["credential"].encode()).hexdigest()
+    session = (digest[:32], digest)
+    await check_session(hass, access, session)
+    return session, {"type": "device_ok", "device": session[0]}
+
+
+async def check_session(hass, access, session):
+    device, digest = session
+    pc = access.devices.get(device)
+    if not access.enabled or not pc or pc["agent"] is not None or not secrets.compare_digest(
+        pc.get("credential_hash", ""), digest
+    ):
+        raise PermissionError
+    if not await active_user(hass, pc["owner"]):
+        access.clear(device)
+        access.drop_activity(device)
+        raise PermissionError
+
+
+async def device_report(hass, access, session, msg):
+    """Recheck revocation on every frame. Never dispatch account operations here."""
+    if msg["op"] != "report" or msg["device"] != session[0]:
+        raise PermissionError
+    await check_session(hass, access, session)
+    return await report_status(hass, access, None, session[0], msg)
+
+
+async def report_status(hass, access, user, device, msg):
+    pending = access.pending.get(device)
+    if pending and not await active_user(hass, pending[0]):
+        access.pending.pop(device, None)
+    activity = msg.get("activity", "unknown")
+    power = msg.get("power", "awake")
+    display = msg.get("display", "unknown")
+    if activity not in ACTIVITY or power not in POWER or display not in DISPLAY:
+        raise PermissionError
+    if power != "awake" or activity == "locked":
+        unlocked = False
+    else:
+        unlocked = msg["unlocked"]
+    if not unlocked and activity != "locked":
+        activity = "unknown"
+    access.update_activity(device, (activity, power, display))
+    action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""))
+    if unlocked:
+        def expire():
+            if access.live.get(device, (0,))[0] <= monotonic():
+                access.clear(device)
+
+        asyncio.get_running_loop().call_later(LIFETIME + 0.1, expire)
+    return {"action": action}
+
+
+async def handle_private(hass, access, store, user, msg):
+    if not access.enabled:
+        raise PermissionError
+    account = await active_user(hass, user)
     if not account:
         raise PermissionError
     op = msg["op"]
@@ -178,7 +252,7 @@ async def handle_private(hass, access, store, user, msg):
                 raise PermissionError
             staged.codes = access.codes
             staged.pair(user, device, msg["code"])
-            if not await active(staged.devices[device]["owner"]):
+            if not await active_user(hass, staged.devices[device]["owner"]):
                 raise PermissionError
         elif op == "sharing":
             if access.devices[device]["owner"] != user or type(msg["shared"]) is not bool:
@@ -187,7 +261,7 @@ async def handle_private(hass, access, store, user, msg):
         elif op == "grant":
             if access.devices[device]["owner"] != user:
                 raise PermissionError
-            if msg["rights"] and not await active(msg["recipient"]):
+            if msg["rights"] and not await active_user(hass, msg["recipient"]):
                 raise PermissionError
             staged.grant(user, device, msg["recipient"], msg["rights"])
         else:
@@ -203,40 +277,19 @@ async def handle_private(hass, access, store, user, msg):
             access.notify(device)
         elif op in ("sharing", "forget") and was_shared and access.on_activity:
             access.on_activity(device, None)
-        access.clear(device)
+        if op != "sharing":
+            access.clear(device)
         return {}
 
     pc = access.devices[device]
-    if not await active(pc["owner"]):
+    if not await active_user(hass, pc["owner"]):
         access.clear(device)
         access.drop_activity(device)
         raise PermissionError
     if op == "report":
         if user != pc["agent"] or account.is_admin:
             raise PermissionError
-        pending = access.pending.get(device)
-        if pending and not await active(pending[0]):
-            access.pending.pop(device, None)
-        activity = msg.get("activity", "unknown")
-        power = msg.get("power", "awake")
-        display = msg.get("display", "unknown")
-        if activity not in ACTIVITY or power not in POWER or display not in DISPLAY:
-            raise PermissionError
-        if power != "awake" or activity == "locked":
-            unlocked = False
-        else:
-            unlocked = msg["unlocked"]
-        if not unlocked and activity != "locked":
-            activity = "unknown"
-        access.update_activity(device, (activity, power, display))
-        action = access.report(user, device, unlocked, msg.get("window", ""), msg.get("media", ""))
-        if unlocked:
-            def expire():
-                if access.live.get(device, (0,))[0] <= monotonic():
-                    access.clear(device)
-
-            asyncio.get_running_loop().call_later(LIFETIME + 0.1, expire)
-        return {"action": action}
+        return await report_status(hass, access, user, device, msg)
     if op == "request":
         access.request(user, device, msg["action"])
         return {}

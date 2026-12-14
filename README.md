@@ -2,7 +2,7 @@
 
 Install this fork as a [custom Marketplace repository](PRIVATE_ACCESS.md#install-from-the-marketplace). Select the private release explicitly. The dashboard card is bundled and registered automatically. The default branch tracks the conventional upstream project.
 
-Follow [Private access](PRIVATE_ACCESS.md) to install the integration and dashboard card. Only the private channel is enabled. Pair PCs in the card using a separate non-admin transport account. Existing conventional entries stay inactive. MQTT discovery, public commands and HTTP notifications are disabled. The Home Assistant server remains trusted.
+Follow [Private access](PRIVATE_ACCESS.md) to install the integration and dashboard card. Only the private channel is enabled. Pair PCs from your usual account using a one-time code. Each PC receives its own revocable credential. Existing conventional entries stay inactive. MQTT discovery, public commands and HTTP notifications are disabled. The Home Assistant server remains trusted.
 
 ### English and Spanish
 
