@@ -2,6 +2,14 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.7
+
+Experimental power service preview. Install this integration first, restart Home Assistant and reload the dashboard. Pair the physical PC from Windows Setup 10.15.0-beta.8. Each user can pair their own session separately from the desktop app.
+
+- Show an owner-only physical PC entry with an independent credential and optional automation fields.
+- Restrict service reports to power events. Personal session commands and titles stay separate.
+- Treat shutdown and restart events as requests. A network interruption alone cannot establish their cause.
+
 ## 10.15.0-beta.6
 
 Install this integration first, restart Home Assistant and reload the dashboard. Use Windows 10.15.0-beta.7 for background video tracking.
