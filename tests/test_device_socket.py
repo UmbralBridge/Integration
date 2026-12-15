@@ -71,6 +71,56 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         return await private.handle_private(self.hass, self.access, self.store, "owner",
                                             dict(op=op, device=self.device, **values))
 
+    async def test_physical_pairing_scope_expiry_and_revocation(self):
+        self.device = "unused"
+        code = (await self.owner_call("start_power"))["code"]
+        _, denied = await self.connect(type="pair", code=code)
+        self.assertEqual(denied["type"], "device_denied")
+        _, ok = await self.connect(type="pair_power", code=code)
+        self.device = ok["device"]
+        secret = ok["credential"]
+        self.assertNotIn(secret, str(self.store.async_save.call_args))
+        for hello in (dict(type="pair_power", code=code), dict(type="resume", credential=secret)):
+            _, denied = await self.connect(**hello)
+            self.assertEqual(denied["type"], "device_denied")
+        ws, ok = await self.connect(type="resume_power", credential=secret)
+        self.assertEqual(ok["type"], "device_ok")
+        await ws.send_json({"type": "power", "event": "awake"})
+        self.assertEqual(await ws.receive_json(), {"type": "power_ok"})
+        result = await self.owner_call("read")
+        self.assertTrue(result["physical"] and result["available"])
+        self.assertEqual(result["power"], "awake")
+        self.assertFalse(result["automation"])
+        self.assertEqual(self.access.rights("guest", self.device), ())
+        for key in ("ip", "activity", "media", "window", "display"):
+            self.assertNotIn(key, result)
+        for op, params in (("request", dict(action="lock")), ("automation", dict(rights=["window"])),
+                           ("grant", dict(recipient="guest", rights=["power"])), ("sharing", dict(shared=True))):
+            with self.assertRaises(PermissionError):
+                await self.owner_call(op, **params)
+        await self.owner_call("automation", rights=["power", "disconnect_reason"])
+        with patch.object(private, "LIFETIME", 0.05):
+            await ws.send_json({"type": "power", "event": "restart"})
+            self.assertEqual(await ws.receive_json(), {"type": "power_ok"})
+            await asyncio.sleep(0.1)
+            self.assertEqual((await self.owner_call("read"))["disconnect_reason"], "restart")
+        await ws.send_json({"type": "power", "event": "awake"})
+        await ws.receive_json()
+        self.assertNotIn("disconnect_reason", await self.owner_call("read"))
+        await ws.send_json({"type": "power", "event": "awake", "window": "private"})
+        self.assertEqual((await ws.receive_json())["type"], "device_denied")
+        ws, _ = await self.connect(type="resume_power", credential=secret)
+        await self.owner_call("forget")
+        await ws.send_json({"type": "power", "event": "awake"})
+        self.assertEqual((await ws.receive_json())["type"], "device_denied")
+
+    async def test_personal_codes_and_credentials_do_not_pair_the_machine(self):
+        _, denied = await self.connect(type="pair_power", code=self.code)
+        self.assertEqual(denied["type"], "device_denied")
+        await self.pair()
+        _, denied = await self.connect(type="resume_power", credential=self.secret)
+        self.assertEqual(denied["type"], "device_denied")
+
     async def test_owner_control_automation_resume_and_revocation(self):
         ws = await self.pair()
         self.assertNotIn(self.secret, str(self.store.async_save.call_args))

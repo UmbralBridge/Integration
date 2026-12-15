@@ -12,9 +12,15 @@ If the beta is unavailable, use the release archive instead. Extract it to an em
 
 1. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method.
 2. Reload the browser after setup. Add **HASS.Agent · Private PCs** from the dashboard card picker or add a manual card with `type: custom:private-pc-card`. The integration registers the module automatically. The card configuration contains no credentials. If old controls persist, reload the page without cache and check for an obsolete manual dashboard resource.
-3. Sign in with your usual Home Assistant account and choose **Pair a PC**. Use **Copy** or select the code manually. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Save and connect on startup** for persistent pairing. No Home Assistant account token is needed.
+3. Sign in with your usual Home Assistant account and choose **Pair my session**. Use **Copy** or select the code manually. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Save and connect on startup** for persistent pairing. No Home Assistant account token is needed.
 4. Use the same account to manage the PC. **Unpair** revokes the credential, including on the next report of an open connection. Without a saved credential, unpair the previous entry and generate a new code after stopping the session. A new pairing creates a new device ID. Review any automations that reference the old sensor.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
+
+## Optional machine service (experimental)
+
+Install this branch before running the matching Windows installer. Select **Pair physical PC** in the card when the installer asks for a code. It is single-use and expires after two minutes. Personal session codes and credentials cannot be used by the machine service or vice versa.
+
+The physical PC has its own owner-only entry. It accepts only power reports and has no remote controls, session metadata or user grants. The owner may explicitly publish power, disconnect reason and the chosen alias to a separate automation sensor. No user sessions are correlated by IP. A missing heartbeat expires after eight seconds. Shutdown and restart labels describe requests observed before loss of contact. Unpairing revokes this credential on the next report and leaves personal pairings intact.
 
 ## Dashboard views
 

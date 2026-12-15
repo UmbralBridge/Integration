@@ -318,6 +318,27 @@ test("picker provides a localized description", () => {
   assert.match(entry.description, /Pair your Windows PCs/);
 });
 
+test("physical pairing uses the setup channel and keeps personal controls out of the PC", async () => {
+  const card = new Card();
+  const pc = { physical: true, rights: ["power", "disconnect_reason", "name"], available: true,
+    power: "awake", grants: {}, automation: [] };
+  try {
+    card.hass = { ...owner, language: "es", callWS: async ({op}) => {
+      if (op === "start_power") return {code: "machine-test"};
+      return op === "list" ? ["physical"] : pc;
+    }};
+    await flush();
+    const nodes = card.shadowRoot.all();
+    await nodes.find(n => n.textContent === "Vincular equipo físico").onclick();
+    assert.ok(nodes.some(n => n.value === "machine-test"));
+    assert.match(card.shadowRoot.text(), /instalador de Windows/);
+    const item = card.fields.get("physical");
+    assert.equal(item.controls.children.length, 0);
+    assert.deepEqual([...item.metrics.keys()], ["power", "disconnect_reason"]);
+    assert.doesNotMatch(item.settings.text(), /Reproducir|Bloquear|Título de la ventana/);
+  } finally { card.reset(); }
+});
+
 test("one-time code is selectable and can be copied without repeating pairing", async () => {
   const card = new Card();
   let requests = 0;
@@ -335,7 +356,7 @@ test("one-time code is selectable and can be copied without repeating pairing", 
     }};
     await flush();
     const nodes = card.shadowRoot.all();
-    await nodes.find(n => n.textContent === "Vincular un PC").onclick();
+    await nodes.find(n => n.textContent === "Vincular mi sesión").onclick();
     const input = nodes.find(n => n.value === "abc123");
     assert.ok(input.readOnly);
     const copy = input.parentElement.children[1];
@@ -347,7 +368,7 @@ test("one-time code is selectable and can be copied without repeating pairing", 
     const cancel = nodes.find(n => n.textContent === "Cancelar vinculación");
     await cancel.onclick();
     assert.equal(cancelled, "abc123");
-    assert.equal(cancel.textContent, "Vincular un PC");
+    assert.equal(cancel.textContent, "Vincular mi sesión");
     assert.equal(input.value, "");
     assert.ok(input.parentElement.parentElement.hidden);
     assert.equal(requests, 1);

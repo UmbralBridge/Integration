@@ -21,7 +21,10 @@ const privatePcLabels = {
     title: "Private PCs",
     description: "Pair your Windows PCs, view live activity, control playback and manage access.",
     user: "Your user ID",
-    pair: "Pair a PC",
+    pair: "Pair my session",
+    pairPower: "Pair physical PC",
+    physical: "Physical PC",
+    powerHint: "Use this code in Windows Setup within two minutes. Only power and disconnect reasons are reported. Pair each personal session separately in the app.",
     cancelPair: "Cancel pairing",
     rename: "Rename PC",
     name: "Private name (leave blank to reset)",
@@ -77,7 +80,10 @@ const privatePcLabels = {
     title: "PC privados",
     description: "Vincula tus PC Windows, consulta su actividad en tiempo real, controla la reproducción y gestiona los permisos.",
     user: "Tu ID de usuario",
-    pair: "Vincular un PC",
+    pair: "Vincular mi sesión",
+    pairPower: "Vincular equipo físico",
+    physical: "Equipo físico",
+    powerHint: "Usa este código en el instalador de Windows antes de dos minutos. Solo se informan la energía y el motivo de desconexión. Cada cuenta personal se vincula aparte en la aplicación.",
     cancelPair: "Cancelar vinculación",
     rename: "Cambiar nombre del PC",
     name: "Nombre privado (deja en blanco para restablecer)",
@@ -186,7 +192,9 @@ function pcLabels(hass) {
 }
 
 function pcNames(entries, labels) {
-  const names = entries.map(({ name }, i) => name || (entries.length === 1 ? labels.myPc : "PC " + (i + 1)));
+  const names = entries.map(({ name, physical }, i) => physical
+    ? [labels.physical, name].filter(Boolean).join(" · ")
+    : name || (entries.length === 1 ? labels.myPc : "PC " + (i + 1)));
   return names.map((name, i) => names.indexOf(name) === names.lastIndexOf(name) ? name : name + " · " + (i + 1));
 }
 
@@ -397,29 +405,34 @@ class PrivatePcCard extends HTMLElement {
     pairing.hidden = true;
     this.node(pairing, "strong", this.labels.code);
     const output = this.copyField(pairing, this.labels.code, "");
-    this.node(pairing, "small", this.labels.pairingHint);
+    const hint = this.node(pairing, "small", this.labels.pairingHint);
     const closePairing = () => {
       clearTimeout(this.codeTimer);
       output.input.value = "";
       pairing.hidden = true;
       pair.textContent = this.labels.pair;
+      powerPair.hidden = false;
     };
-    const pair = this.button(top, this.labels.pair, async () => {
+    const startPairing = async physical => {
       const generation = this.generation;
       if (!pairing.hidden) {
         await this.call("cancel_pairing", { code: output.input.value });
         if (generation === this.generation) closePairing();
         return;
       }
-      const { code } = await this.call("start");
+      const { code } = await this.call(physical ? "start_power" : "start");
       if (generation !== this.generation) return;
+      hint.textContent = physical ? this.labels.powerHint : this.labels.pairingHint;
+      powerPair.hidden = true;
       output.input.value = code;
       output.copy.textContent = this.labels.copy;
       pairing.hidden = false;
       pair.textContent = this.labels.cancelPair;
       clearTimeout(this.codeTimer);
       this.codeTimer = setTimeout(closePairing, 120000);
-    });
+    };
+    const pair = this.button(top, this.labels.pair, () => startPairing(false));
+    const powerPair = this.button(top, this.labels.pairPower, () => startPairing(true));
     pair.className = "primary";
     this.message = this.node(card, "div");
     this.message.className = "note";
@@ -692,6 +705,17 @@ class PrivatePcCard extends HTMLElement {
         }
       });
     }
+    if (!value.physical) this.addGrants(settings, device, value, title);
+    const connection = this.node(settings, "details");
+    this.node(connection, "summary", this.labels.more);
+    this.node(connection, "small", this.labels.deviceId);
+    this.copyField(connection, this.labels.deviceId, device);
+    this.button(connection, this.labels.unpair, () => {
+      if (confirm(this.labels.confirmUnpair + "\n" + title)) return this.call("forget", { device });
+    }).className = "danger";
+  }
+
+  addGrants(settings, device, value, title) {
     const details = this.node(settings, "details");
     this.node(details, "summary", this.labels.manage);
     this.node(details, "small", this.labels.accessHint);
@@ -710,13 +734,6 @@ class PrivatePcCard extends HTMLElement {
           this.labels.confirmGrant].join("\n"))) return;
       return this.call("grant", { device, recipient, rights });
     });
-    const connection = this.node(settings, "details");
-    this.node(connection, "summary", this.labels.more);
-    this.node(connection, "small", this.labels.deviceId);
-    this.copyField(connection, this.labels.deviceId, device);
-    this.button(connection, this.labels.unpair, () => {
-      if (confirm(this.labels.confirmUnpair + "\n" + title)) return this.call("forget", { device });
-    }).className = "danger";
   }
 }
 

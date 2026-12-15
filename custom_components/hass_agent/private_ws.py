@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .private_access import (
     ACTIVITY, COMMANDS, DISPLAY, MEDIA_STATES, MEDIA_TYPES, POWER, RIGHTS, RULES, PrivateAccess, automation_command,
-    CommandPending, MediaUnavailable, device_report, handle_private, open_device,
+    POWER_EVENTS, CommandPending, MediaUnavailable, device_report, handle_private, open_device, power_report,
 )
 
 KEY = "hass_agent.private"
@@ -24,9 +24,12 @@ TITLE = vol.All(str, vol.Length(max=512))
 
 
 HELLO = vol.Any(
+    {vol.Required("type"): "pair_power", vol.Required("code"): IDENTIFIER},
+    {vol.Required("type"): "resume_power", vol.Required("credential"): vol.All(str, vol.Match(r"^[a-f0-9]{64}\Z"))},
     {vol.Required("type"): "pair", vol.Required("code"): IDENTIFIER},
     {vol.Required("type"): "resume", vol.Required("credential"): vol.All(str, vol.Match(r"^[a-f0-9]{64}\Z"))},
 )
+POWER_REPORT = vol.Schema({vol.Required("type"): "power", vol.Required("event"): vol.In(POWER_EVENTS)})
 REPORT = vol.Schema({
     "type": "hass_agent/private",
     "op": "report",
@@ -91,14 +94,28 @@ class DeviceView(HomeAssistantView):
                     del frame
                 async with lock:
                     session, reply = await open_device(self.hass, access, store, hello)
-                await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True,
-                                    "supports_playback": True, "supports_sessions": True})
+                physical = hello["type"] in ("pair_power", "resume_power")
+                if physical:
+                    await ws.send_json(reply)
+                    if hello["type"] == "pair_power":
+                        return ws
+                else:
+                    await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True,
+                                        "supports_playback": True, "supports_sessions": True})
                 del hello, reply
             finally:
                 self.pending -= 1
             last_report = None
             while True:
                 frame = await ws.receive(timeout=30)
+                if physical:
+                    if frame.type != WSMsgType.TEXT:
+                        break
+                    event = POWER_REPORT(frame.json())["event"]
+                    async with lock:
+                        await power_report(self.hass, access, session, event)
+                    await ws.send_json({"type": "power_ok"})
+                    continue
                 if frame.type == WSMsgType.CLOSE and frame.data == 1000:
                     async with lock:
                         access.close_report(session[0], last_report, frame.extra)
@@ -163,7 +180,7 @@ async def async_set_enabled(hass, enabled):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hass_agent/private",
-        vol.Required("op"): vol.In(("start", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
+        vol.Required("op"): vol.In(("start", "start_power", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
         vol.Optional("recipient"): IDENTIFIER,

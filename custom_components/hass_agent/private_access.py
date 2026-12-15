@@ -14,6 +14,8 @@ SESSION_FIELDS = ("media_state", "media_player", "media_session_count")
 MEDIA_STATES = ("playing", "paused", "stopped", "unknown")
 MEDIA_TYPES = ("music", "video", "unknown")
 CLOSE_REASONS = ("manual", "shutdown", "restart", "unknown")
+POWER_RIGHTS = ("power", "disconnect_reason", "name")
+POWER_EVENTS = ("awake", "suspend", "shutdown", "restart", "unknown")
 RIGHTS = (*COARSE, "disconnect_reason", "name", "ip", "window", "media", *PLAYBACK_FIELDS, *SESSION_FIELDS, *RULES, *COMMANDS)
 LIFETIME = 8
 ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
@@ -86,12 +88,12 @@ class PrivateAccess:
         for device in self.devices:
             self.notify(device)
 
-    def update_activity(self, device, values, ip):
+    def update_activity(self, device, values, ip, *, reason=None):
         previous = self.activity.get(device)
         if previous:
             previous[1].cancel()
         self.disconnected.pop(device, None)
-        reason = {"suspending": "suspend", "shutting_down": "unknown"}.get(values[1], "connection_lost")
+        reason = reason or {"suspending": "suspend", "shutting_down": "unknown"}.get(values[1], "connection_lost")
         timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device, reason)
         self.activity[device] = (values, timer, ip)
         self.notify(device)
@@ -139,30 +141,36 @@ class PrivateAccess:
         data.update(self.snapshot(device))
         return {key: value for key, value in data.items() if key in selected}
 
-    def start(self, user):
+    def start(self, user, *, physical=False):
         now = monotonic()
-        self.codes = {k: v for k, v in self.codes.items() if v[1] > now and v[0] != user}
+        self.codes = {k: v for k, v in self.codes.items()
+                      if v[1] > now and (v[0] != user or v[2] != physical)}
         code = secrets.token_hex(16)
-        self.codes[code] = (user, now + 120)
+        self.codes[code] = (user, now + 120, physical)
         return code
 
-    def pair(self, agent, device, code):
-        owner, expiry = self.codes.pop(code, (None, 0))
-        if not owner or owner == agent or expiry <= monotonic() or device in self.devices:
+    def pair(self, agent, device, code, *, physical=False):
+        owner, expiry, purpose = self.codes.get(code, (None, 0, None))
+        if not owner or purpose != physical or owner == agent or expiry <= monotonic() or device in self.devices:
             raise PermissionError
+        del self.codes[code]
         self.devices[device] = {"owner": owner, "agent": agent, "grants": {}}
+        if physical:
+            self.devices[device]["physical"] = True
 
     def rights(self, user, device):
         pc = self.devices.get(device)
         if not pc or not user or user == pc["agent"]:
             return ()
+        if pc.get("physical"):
+            return POWER_RIGHTS if user == pc["owner"] else ()
         if user == pc["owner"]:
             return RIGHTS
         return tuple(pc["grants"].get(user, ()))
 
     def grant(self, user, device, recipient, rights):
         pc = self.devices.get(device)
-        if not pc or user != pc["owner"] or not recipient or recipient in (user, pc["agent"]):
+        if not pc or pc.get("physical") or user != pc["owner"] or not recipient or recipient in (user, pc["agent"]):
             raise PermissionError
         if not set(rights).issubset(RIGHTS):
             raise PermissionError
@@ -199,6 +207,8 @@ class PrivateAccess:
             if device in self.pending and self.pending[device][2] > monotonic():
                 result["command_pending"] = True
         pc = self.devices[device]
+        if pc.get("physical"):
+            result.update(physical=True, available=device in self.activity)
         if user == pc["owner"]:
             # The full list may contain titles from background applications.
             snapshot = self.snapshot(device)
@@ -273,13 +283,15 @@ async def open_device(hass, access, store, hello):
     """Exchange a single-use code or resume with a device-only bearer secret."""
     if not access.enabled:
         raise PermissionError
-    if hello["type"] == "pair":
+    physical = hello["type"] in ("pair_power", "resume_power")
+    prefix = "power:" if physical else ""
+    if hello["type"] in ("pair", "pair_power"):
         credential = secrets.token_hex(32)
-        digest = sha256(credential.encode()).hexdigest()
+        digest = sha256((prefix + credential).encode()).hexdigest()
         device = digest[:32]
         staged = PrivateAccess(deepcopy(access.devices))
         staged.codes = access.codes
-        staged.pair(None, device, hello["code"])
+        staged.pair(None, device, hello["code"], physical=physical)
         pc = staged.devices[device]
         if not await active_user(hass, pc["owner"]):
             raise PermissionError
@@ -288,23 +300,32 @@ async def open_device(hass, access, store, hello):
         access.devices = staged.devices
         return (device, digest), {"type": "device_ok", "device": device, "credential": credential}
 
-    digest = sha256(hello["credential"].encode()).hexdigest()
+    digest = sha256((prefix + hello["credential"]).encode()).hexdigest()
     session = (digest[:32], digest)
-    await check_session(hass, access, session)
+    await check_session(hass, access, session, physical=physical)
     return session, {"type": "device_ok", "device": session[0]}
 
 
-async def check_session(hass, access, session):
+async def check_session(hass, access, session, *, physical=False):
     device, digest = session
     pc = access.devices.get(device)
-    if not access.enabled or not pc or pc["agent"] is not None or not secrets.compare_digest(
-        pc.get("credential_hash", ""), digest
-    ):
+    if (not access.enabled or not pc or bool(pc.get("physical")) != physical
+            or pc["agent"] is not None or not secrets.compare_digest(pc.get("credential_hash", ""), digest)):
         raise PermissionError
     if not await active_user(hass, pc["owner"]):
         access.clear(device)
         access.drop_activity(device)
         raise PermissionError
+
+
+async def power_report(hass, access, session, event):
+    """Machine-only connection. No user information, command queue or peer address."""
+    await check_session(hass, access, session, physical=True)
+    if event not in POWER_EVENTS:
+        raise PermissionError
+    power = {"awake": "awake", "suspend": "suspending"}.get(event, "shutting_down")
+    access.update_activity(session[0], ("unknown", power, "unknown"), None,
+                           reason=None if event == "awake" else event)
 
 
 async def device_report(hass, access, session, msg, ip=None):
@@ -388,8 +409,8 @@ async def handle_private(hass, access, store, user, msg):
     if not account:
         raise PermissionError
     op = msg["op"]
-    if op == "start":
-        return {"code": access.start(user)}
+    if op in ("start", "start_power"):
+        return {"code": access.start(user, physical=op == "start_power")}
     if op == "cancel_pairing":
         code = msg["code"]
         if access.codes.get(code, (None,))[0] == user:
@@ -401,7 +422,8 @@ async def handle_private(hass, access, store, user, msg):
         for key, pc in access.devices.items():
             rights = access.rights(user, key)
             if rights and await active_user(hass, pc["owner"]):
-                choices.append({"device": key, "name": pc.get("name", "") if "name" in rights else ""})
+                choices.append({"device": key, "name": pc.get("name", "") if "name" in rights else "",
+                                **({"physical": True} if pc.get("physical") else {})})
         return choices
     if op == "list":
         return [key for key in access.devices if access.rights(user, key)]
@@ -409,6 +431,11 @@ async def handle_private(hass, access, store, user, msg):
     device = msg["device"]
     if op != "pair" and device not in access.devices:
         raise PermissionError
+    if access.devices.get(device, {}).get("physical"):
+        if op not in ("rename", "read", "automation", "forget"):
+            raise PermissionError
+        if op == "automation" and not set(msg["rights"]).issubset(POWER_RIGHTS):
+            raise PermissionError
     if op in ("pair", "grant", "forget", "sharing", "rename", "automation"):
         # Publish the new policy only after the write succeeds.
         staged = PrivateAccess(deepcopy(access.devices))
