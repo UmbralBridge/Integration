@@ -64,6 +64,18 @@ test("local player selection survives reordering and clears on lock", async () =
     await flush();
     const item = card.fields.get("pc");
     assert.equal(item.metrics.get("media").textContent, "Clip");
+    a.title = "Episode " + "A".repeat(60);
+    a.use_window = false;
+    a.toggle = false;
+    pc.window = "Unrelated browser";
+    await card.refresh();
+    assert.equal(item.metrics.get("media").textContent, a.title);
+    assert.ok(item.playerSelect.text().includes("Episode"));
+    assert.ok(!item.playerSelect.text().includes(a.title));
+    assert.ok(!item.playerSelect.text().includes(pc.window));
+    assert.ok(item.toggle.disabled);
+    a.toggle = true;
+    await card.refresh();
     assert.equal(item.toggle.textContent, "Pausar");
     item.playerSelect.value = "b";
     item.playerSelect.onchange();

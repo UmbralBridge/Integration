@@ -2,6 +2,13 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.6
+
+Install this integration first, restart Home Assistant and reload the dashboard. Use Windows 10.15.0-beta.7 for background video tracking.
+
+- Shorten long titles in the mobile player selector and keep the full session title in the owner's card.
+- Keep the selected video's title separate from the foreground window. For players without native controls, bring the video back to the foreground to pause or resume it.
+
 ## 10.15.0-beta.5
 
 Install this integration first, restart Home Assistant and refresh the dashboard. Update Windows to 10.15.0-beta.6 for session selection and disconnect notices.

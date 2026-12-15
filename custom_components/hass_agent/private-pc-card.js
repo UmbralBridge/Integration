@@ -454,9 +454,12 @@ class PrivatePcCard extends HTMLElement {
     const current = sessions.find(s => s.id === value.media_selected);
     if (!item.playerSelect) return current;
     const select = item.playerSelect;
-    const options = sessions.map((s, i) => [s.id,
-      [s.player || "#" + (i + 1), this.labels.mediaTypes[s.kind], this.labels.mediaStates[s.state],
-        s.title || (s.use_window ? value.window : "")].filter(Boolean).join(" · ")]);
+    const options = sessions.map((s, i) => {
+      const title = Array.from(s.title || (s.use_window ? value.window : "") || "");
+      const shortTitle = title.length > 36 ? title.slice(0, 35).join("") + "…" : title.join("");
+      return [s.id, [s.player || "#" + (i + 1), this.labels.mediaStates[s.state],
+        shortTitle || this.labels.mediaTypes[s.kind]].filter(Boolean).join(" · ")];
+    });
     const signature = JSON.stringify(options);
     if (item.sessionSignature !== signature) {
       const choice = select.value;
@@ -488,7 +491,7 @@ class PrivatePcCard extends HTMLElement {
     for (const [key, output] of metrics) {
       const raw = value[key];
       let text = raw;
-      if (key === "media" && !raw && primary?.use_window) text = value.window;
+      if (key === "media" && !raw) text = primary?.title || (primary?.use_window ? value.window : "");
       if (key === "disconnect_reason") {
         output.parentElement.hidden = !raw;
         text = this.labels.reasons[raw];
