@@ -104,6 +104,24 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         _, denied = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(denied["type"], "device_denied")
 
+    async def test_normal_close_notice_and_reconnect(self):
+        ws = await self.pair()
+        for reason in ("manual", "shutdown", "restart", "unknown"):
+            await ws.send_json(self.report)
+            self.assertTrue((await ws.receive_json())["success"])
+            self.assertNotIn("disconnect_reason", await self.owner_call("read"))
+            await ws.close(code=1000, message=reason.encode())
+            for _ in range(30):
+                if self.device not in self.access.activity:
+                    break
+                await asyncio.sleep(.01)
+            data = await self.owner_call("read")
+            self.assertEqual(data["activity"], "offline")
+            self.assertEqual(data["disconnect_reason"], reason)
+            self.assertNotIn("window", data)
+            ws, _ = await self.connect(type="resume", credential=self.secret)
+        await ws.close()
+
     async def test_targeted_player_is_ephemeral_and_never_redirected(self):
         ws = await self.pair()
         first = dict(id="a"*32, player="player", kind="music", state="paused",

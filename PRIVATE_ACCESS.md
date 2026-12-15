@@ -91,3 +91,14 @@ actions:
 ## Test
 
 Run `python tests/test_private_access.py` and `node --test tests/private-card.test.mjs`. On a test instance check owner and administrator in separate sessions, grant only media access and revoke it while the other card is open. Test session switching, disconnect, restart and unpair. With title publication disabled, confirm the test titles are absent from states, events, history and logs before using real data.
+
+### Why a PC went offline
+
+Enable `disconnect_reason` separately for automations or other users. It appears only while offline and clears on the next report. The integration keeps this information in memory. Publishing it can leave a record in Home Assistant history.
+
+- `manual` means the client explicitly disconnected or exited.
+- `shutdown`, `restart` and `suspend` indicate a reported request. They cannot confirm completion.
+- `connection_lost` means reports expired without a recognized power transition. This includes network failures and missed shutdown notices.
+- `unknown` means there is insufficient information, including after a Home Assistant restart.
+
+For power automations, require a suitable reason and recheck that the PC remains offline after a delay. Do not infer shutdown from offline status alone.

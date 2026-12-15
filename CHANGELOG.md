@@ -2,6 +2,14 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.5
+
+Install this integration first, restart Home Assistant and refresh the dashboard. Update Windows to 10.15.0-beta.6 for session selection and disconnect notices.
+
+- Choose a player on the owner's card when multiple sessions are available. Automatic selection prioritizes playback and remembers paused sessions.
+- Enable `media_state`, `media_player`, `media_session_count` and `disconnect_reason` individually. Existing automation permissions stay unchanged.
+- See the reported reason while offline. A lost connection alone cannot establish that the PC shut down. Windows may sleep or exit before sending a notice.
+
 ## 10.15.0-beta.4
 
 Install this integration first, restart Home Assistant and refresh the dashboard. Use Windows 10.15.0-beta.5 for the new playback fields.

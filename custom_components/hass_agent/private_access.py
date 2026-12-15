@@ -13,7 +13,8 @@ PLAYBACK_FIELDS = ("media_playing", "media_type", "media_counts_as_activity")
 SESSION_FIELDS = ("media_state", "media_player", "media_session_count")
 MEDIA_STATES = ("playing", "paused", "stopped", "unknown")
 MEDIA_TYPES = ("music", "video", "unknown")
-RIGHTS = (*COARSE, "name", "ip", "window", "media", *PLAYBACK_FIELDS, *SESSION_FIELDS, *RULES, *COMMANDS)
+CLOSE_REASONS = ("manual", "shutdown", "restart", "unknown")
+RIGHTS = (*COARSE, "disconnect_reason", "name", "ip", "window", "media", *PLAYBACK_FIELDS, *SESSION_FIELDS, *RULES, *COMMANDS)
 LIFETIME = 8
 ACTIVITY = ("active", "playing", "held", "grace", "idle", "locked", "unknown")
 POWER = ("awake", "suspending", "resuming", "shutting_down")
@@ -67,6 +68,7 @@ class PrivateAccess:
         self.live = {}
         self.pending = {}
         self.activity = {}
+        self.disconnected = {}
         self.on_activity = None
         self.enabled = True
 
@@ -80,6 +82,7 @@ class PrivateAccess:
             for _, timer, _ in self.activity.values():
                 timer.cancel()
             self.activity.clear()
+            self.disconnected.clear()
         for device in self.devices:
             self.notify(device)
 
@@ -87,15 +90,26 @@ class PrivateAccess:
         previous = self.activity.get(device)
         if previous:
             previous[1].cancel()
-        timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device)
+        self.disconnected.pop(device, None)
+        reason = {"suspending": "suspend", "shutting_down": "unknown"}.get(values[1], "connection_lost")
+        timer = asyncio.get_running_loop().call_later(LIFETIME, self.drop_activity, device, reason)
         self.activity[device] = (values, timer, ip)
         self.notify(device)
 
-    def drop_activity(self, device):
+    def drop_activity(self, device, reason=None):
         previous = self.activity.pop(device, None)
+        self.disconnected.pop(device, None)
         if previous:
             previous[1].cancel()
+            self.clear(device)
+            if reason and device in self.devices:
+                self.disconnected[device] = reason
             self.notify(device)
+
+    def close_report(self, device, last_report, reason):
+        # A late close from an older socket must not invalidate a newer connection.
+        if reason in CLOSE_REASONS and last_report is not None and self.activity.get(device) is last_report:
+            self.drop_activity(device, reason)
 
     def notify(self, device):
         pc = self.devices.get(device, {})
@@ -105,7 +119,10 @@ class PrivateAccess:
         if not self.enabled:
             self.on_activity(device, None)
         elif device not in self.activity:
-            self.on_activity(device, OFFLINE if selected == set(COARSE) else {"activity": "offline"})
+            if "disconnect_reason" in selected:
+                self.on_activity(device, {"activity": "offline", **self.fields(device, selected)})
+            else:
+                self.on_activity(device, OFFLINE if selected == set(COARSE) else {"activity": "offline"})
         elif selected == set(COARSE):
             self.on_activity(device, self.activity[device][0])
         else:
@@ -114,6 +131,8 @@ class PrivateAccess:
     def fields(self, device, selected):
         states, _, ip = self.activity.get(device, (OFFLINE, None, None))
         data = dict(zip(COARSE, states))
+        if device not in self.activity:
+            data["disconnect_reason"] = self.disconnected.get(device, "unknown")
         if ip:
             data["ip"] = ip
         data["name"] = self.devices[device].get("name", "")

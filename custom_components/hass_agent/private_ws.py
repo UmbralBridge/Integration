@@ -96,13 +96,19 @@ class DeviceView(HomeAssistantView):
                 del hello, reply
             finally:
                 self.pending -= 1
+            last_report = None
             while True:
                 frame = await ws.receive(timeout=30)
+                if frame.type == WSMsgType.CLOSE and frame.data == 1000:
+                    async with lock:
+                        access.close_report(session[0], last_report, frame.extra)
+                    break
                 if frame.type != WSMsgType.TEXT:
                     break
                 msg = REPORT(frame.json())
                 async with lock:
                     result = await device_report(self.hass, access, session, msg, request.remote)
+                    last_report = access.activity.get(session[0])
                 await ws.send_json({"type": "result", "id": msg["id"], "success": True, "result": result})
                 del msg, frame
         except (PermissionError, ValueError, TypeError, vol.Invalid, TimeoutError, RecursionError):

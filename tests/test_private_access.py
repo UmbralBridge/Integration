@@ -1,5 +1,6 @@
 """Exercise the same handler used by the WebSocket command without a running server."""
 
+import asyncio
 import importlib.util
 import unittest
 from copy import deepcopy
@@ -145,6 +146,29 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("owner", "sharing", shared=False)
         await self.report()
         self.assertIsNone(published[-1])
+
+    async def test_disconnect_reason_is_ephemeral_and_permission_scoped(self):
+        published = []
+        self.access.on_activity = lambda _, values: published.append(private.sensor_values(values))
+        await self.share("activity")
+        await self.call("owner", "automation", rights=["activity", "disconnect_reason"])
+        stale = self.access.activity["desktop"]
+        await self.report()
+        self.access.close_report("desktop", stale, "manual")
+        self.assertTrue((await self.call("owner", "read"))["available"])
+        for power, reason in (("suspending", "suspend"), ("awake", "connection_lost"),
+                              ("shutting_down", "unknown")):
+            with patch.object(private, "LIFETIME", 0.01):
+                await self.call("agent", "report", unlocked=False, power=power)
+                self.assertNotIn("disconnect_reason", published[-1][1])
+                await asyncio.sleep(0.04)
+            self.assertEqual(published[-1], ("offline", {"in_use": None, "disconnect_reason": reason}))
+            self.assertNotIn("disconnect_reason", await self.call("guest", "read"))
+            self.assertEqual((await self.call("owner", "read"))["disconnect_reason"], reason)
+        await self.call("owner", "automation", rights=["activity"])
+        self.assertNotIn("disconnect_reason", published[-1][1])
+        await self.report()
+        self.assertNotIn("disconnect_reason", await self.call("owner", "read"))
 
     async def test_transition_clears_titles_and_commands(self):
         await self.call("owner", "request", action="lock")

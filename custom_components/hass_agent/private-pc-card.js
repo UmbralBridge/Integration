@@ -30,7 +30,9 @@ const privatePcLabels = {
     automation: "Automation permissions",
     apply: "Save automation permissions",
     expose: "Selected data may be visible to other Home Assistant users and retained in history and traces. Enabled commands allow automations to control this PC. Continue?",
-    field: { activity: "Activity", name: "PC name", power: "Power", display: "Screen",
+    reasons: { manual: "Disconnected manually", shutdown: "Shutdown requested", restart: "Restart requested",
+      suspend: "Suspension requested", connection_lost: "Communication lost", unknown: "Unknown" },
+    field: { disconnect_reason: "Disconnection reason", activity: "Activity", name: "PC name", power: "Power", display: "Screen",
       media_state: "Playback status", media_player: "Player", media_session_count: "Sessions",
       media_playing: "Playing media", media_type: "Media type", media_counts_as_activity: "Playback counts as activity" },
     sessionSelect: "Player to control", autoSession: "Automatic", resumeMedia: "Resume", pauseMedia: "Pause",
@@ -84,7 +86,9 @@ const privatePcLabels = {
     automation: "Permisos para automatizaciones",
     apply: "Guardar permisos de automatización",
     expose: "Otros usuarios de Home Assistant podrían ver los datos seleccionados. Pueden quedar en el historial y en las trazas. Los comandos habilitados permiten que las automatizaciones controlen este PC. ¿Continuar?",
-    field: { activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
+    reasons: { manual: "Desconexión manual", shutdown: "Apagado solicitado", restart: "Reinicio solicitado",
+      suspend: "Suspensión solicitada", connection_lost: "Comunicación perdida", unknown: "Desconocido" },
+    field: { disconnect_reason: "Motivo de desconexión", activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
       media_state: "Estado multimedia", media_player: "Reproductor", media_session_count: "Sesiones",
       media_playing: "Reproducción en curso", media_type: "Tipo de contenido", media_counts_as_activity: "La reproducción cuenta como actividad" },
     sessionSelect: "Reproductor que quieres controlar", autoSession: "Automático", resumeMedia: "Reanudar", pauseMedia: "Pausar",
@@ -485,6 +489,10 @@ class PrivatePcCard extends HTMLElement {
       const raw = value[key];
       let text = raw;
       if (key === "media" && !raw && primary?.use_window) text = value.window;
+      if (key === "disconnect_reason") {
+        output.parentElement.hidden = !raw;
+        text = this.labels.reasons[raw];
+      }
       if (key === "media_state") text = this.labels.mediaStates[raw];
       if (key === "media_session_count" && raw != null) text = String(raw);
       if (["power", "display"].includes(key)) text = this.labels.states[raw] || this.labels.activity[raw];
@@ -608,10 +616,10 @@ class PrivatePcCard extends HTMLElement {
     const address = value.grants || value.rights.includes("ip") ? this.node(body, "small") : null;
     const grid = this.node(body, "dl");
     const metrics = new Map();
-    for (const key of ["power", "display", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
+    for (const key of ["power", "display", "disconnect_reason", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
-      if (["window", "media"].includes(key)) entry.className = "wide";
+      if (["window", "media", "disconnect_reason"].includes(key)) entry.className = "wide";
       this.node(entry, "dt", this.label(key, value.rule_names));
       metrics.set(key, this.node(entry, "dd"));
     }

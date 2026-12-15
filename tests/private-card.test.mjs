@@ -32,6 +32,24 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("disconnection reason is localized and disappears after reconnection", async () => {
+  const card = new Card();
+  const pc = { rights: ["activity", "disconnect_reason"], activity: "offline",
+    available: false, disconnect_reason: "manual" };
+  try {
+    card.hass = { connection: {}, user: {id:"owner"}, language:"es",
+      callWS: async msg => msg.op === "list" ? ["pc"] : pc };
+    await flush();
+    const reason = card.fields.get("pc").metrics.get("disconnect_reason");
+    assert.equal(reason.textContent, "Desconexión manual");
+    delete pc.disconnect_reason;
+    pc.available = true;
+    pc.activity = "active";
+    await card.refresh();
+    assert.ok(reason.parentElement.hidden);
+  } finally { card.reset(); }
+});
+
 test("local player selection survives reordering and clears on lock", async () => {
   const card = new Card();
   const requests = [];
