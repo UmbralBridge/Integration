@@ -154,6 +154,67 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         await self.call("admin", "grant", machine, recipient="guest", rights=[])
         self.assertEqual(await self.call("guest", "list"), [])
 
+    async def test_machine_install_preserves_existing_personal_credential_and_grants_after_reload(self):
+        from hashlib import sha256
+
+        secret = "a" * 64
+        digest = sha256(secret.encode()).hexdigest()
+        device = digest[:32]
+        legacy = dict(owner="admin", agent=None, credential_hash=digest, name="Desktop",
+                      grants={"guest": ["display"]}, automation=["power"])
+        self.access.devices[device] = deepcopy(legacy)
+        code = (await self.call("admin", "start_power"))["code"]
+        machine, _ = await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=code))
+        saved = deepcopy(self.store.async_save.await_args.args[0])
+        self.assertEqual(saved[device], legacy)
+        self.access.set_enabled(False)
+        self.access = private.PrivateAccess(saved)
+        self.addCleanup(self.access.set_enabled, False)
+        session, _ = await private.open_device(self.hass, self.access, self.store, dict(type="resume", credential=secret))
+        self.assertEqual(session, (device, digest))
+        self.assertEqual(await self.call("admin", "list"), [device, machine[0]])
+        self.assertEqual(self.access.rights("guest", device), ("display",))
+        with self.assertRaises(PermissionError):
+            await private.open_device(self.hass, self.access, self.store, dict(type="resume_power", credential=secret))
+
+    async def test_machine_timing_ignores_renewals_and_cancelled_shutdown(self):
+        code = (await self.call("admin", "start_power"))["code"]
+        session, _ = await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=code))
+        device = session[0]
+        await self.call("admin", "grant", device, recipient="guest", rights=list(private.POWER_RIGHTS))
+        await self.call("admin", "automation", device, rights=list(private.POWER_RIGHTS))
+        published = []
+        self.access.on_activity = lambda _, report: published.append(report)
+
+        async def send(event, seconds):
+            await private.power_report(self.hass, self.access, session, event, seconds)
+            return await self.call("admin", "read", device)
+
+        first = await send("awake", 15)
+        await asyncio.sleep(.01)
+        again = await send("awake", 18)
+        self.assertEqual(first["changed_at"], again["changed_at"])
+        self.assertEqual(again["uptime_seconds"], 18)
+        self.assertEqual((await send("shutdown", 20))["power_request"], "shutdown")
+        cancelled = await send("awake", 36)
+        self.assertNotIn("last_request", cancelled)
+        self.assertNotIn("power_request", cancelled)
+        reboot = await send("restart", 38)
+        self.assertEqual(reboot["power_request"], "restart")
+        self.access.drop_activity(device, "restart")
+        offline = await self.call("admin", "read", device)
+        self.assertNotIn("uptime_seconds", offline)
+        self.assertEqual(offline["requested_at"], reboot["changed_at"])
+        online = await send("awake", 5)
+        self.assertEqual(online["last_request"], "restart")
+        self.assertEqual(online["uptime_seconds"], 5)
+        sensitive = {"uptime_seconds", "changed_at", "requested_at", "last_request"}
+        self.assertTrue(sensitive.isdisjoint(await self.call("guest", "read", device)))
+        self.assertTrue(all(sensitive.isdisjoint(report) for report in published))
+        self.assertTrue(sensitive.isdisjoint(self.access.devices[device]))
+        await self.call("admin", "forget", device)
+        self.assertNotIn(device, self.access.timelines)
+
     async def test_only_the_matching_pairing_closes_on_refresh(self):
         self.users["owner"].is_admin = True
         personal = await self.call("owner", "start")
@@ -289,6 +350,21 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
         self.access.set_enabled(True)
         self.assertFalse((await self.call("owner", "read"))["available"])
         self.assertIsNone((await self.report())["action"])
+
+    async def test_sensor_alias_clears_on_revocation_even_offline(self):
+        published = []
+        self.access.on_activity = lambda _, values: published.append(private.sensor_values(values))
+        await self.call("owner", "rename", name="Study")
+        await self.call("owner", "automation", rights=["power"])
+        self.assertNotIn("name", published[-1][1])
+        await self.call("owner", "automation", rights=["power", "name"])
+        self.assertEqual(published[-1][1]["name"], "Study")
+        self.access.drop_activity("desktop", "logoff")
+        self.assertEqual(published[-1][1]["name"], "Study")
+        self.assertNotIn("disconnect_reason", published[-1][1])
+        await self.call("owner", "automation", rights=["power"])
+        self.assertNotIn("name", published[-1][1])
+        self.assertNotIn("name", (await self.call("owner", "read"))["automation"])
 
     async def test_picker_only_returns_authorized_labels(self):
         await self.call("owner", "rename", name="Study")

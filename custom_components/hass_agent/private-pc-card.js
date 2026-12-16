@@ -37,7 +37,16 @@ const privatePcLabels = {
     pair: "Pair my session",
     pairPower: "Pair physical PC",
     physical: "Physical PC",
-    powerHint: "Use this code in Windows Setup within two minutes. Only power and disconnect reasons are reported. Pair each personal session separately in the app.",
+    powerHint: "Use this code in Windows Setup within two minutes. The service reports power, Windows uptime and disconnect reasons. Pair each personal session separately.",
+    sessionName: "My session", machineName: "PC alias (leave blank to reset)",
+    machineInfo: "Select which machine details to publish to the shared sensor. The history may be visible to other users.",
+    machineExpose: "Publish these fields to the shared sensor and Home Assistant history?",
+    transition: { shutdown: "Shutting down", restart: "Restarting" },
+    changed: "Last change", uptime: "Windows uptime", lastRequest: "Last request",
+    requestTime: "Request received", offlineAt: "Offline since",
+    uptimeHint: "Fast startup can preserve Windows uptime across a shutdown.",
+    findOld: "Review unlinked sensors", noneOld: "No unlinked sensors found.",
+    removeOld: "Remove", confirmOld: "Remove this unlinked sensor from the registry? Check your automations first.",
     cancelPair: "Cancel pairing",
     rename: "Rename PC",
     name: "Private name (leave blank to reset)",
@@ -46,7 +55,7 @@ const privatePcLabels = {
     automation: "Automation permissions",
     apply: "Save automation permissions",
     expose: "Selected data may be visible to other Home Assistant users and retained in history and traces. Enabled commands allow automations to control this PC. Continue?",
-    reasons: { manual: "Disconnected manually", shutdown: "Shutdown requested", restart: "Restart requested",
+    reasons: { manual: "Disconnected manually", logoff: "Signed out", shutdown: "Shutdown requested", restart: "Restart requested",
       suspend: "Suspension requested", connection_lost: "Communication lost", unknown: "Unknown" },
     field: { disconnect_reason: "Disconnection reason", activity: "Activity", name: "PC name", power: "Power", display: "Screen",
       media_state: "Playback status", media_player: "Player", media_session_count: "Sessions",
@@ -109,7 +118,16 @@ const privatePcLabels = {
     pair: "Vincular mi sesión",
     pairPower: "Vincular equipo físico",
     physical: "Equipo físico",
-    powerHint: "Usa este código en el instalador de Windows antes de dos minutos. Solo se informan la energía y el motivo de desconexión. Cada cuenta personal se vincula aparte en la aplicación.",
+    powerHint: "Usa este código en el instalador de Windows antes de dos minutos. Se informa la energía, el tiempo de actividad de Windows y el motivo de desconexión. Cada sesión se vincula aparte.",
+    sessionName: "Mi sesión", machineName: "Alias del equipo (deja en blanco para restablecer)",
+    machineInfo: "Elige qué datos del equipo publicar en el sensor compartido. Otros usuarios podrían verlos en el historial.",
+    machineExpose: "¿Publicar estos datos en el sensor compartido y el historial de Home Assistant?",
+    transition: { shutdown: "Apagando", restart: "Reiniciando" },
+    changed: "Último cambio", uptime: "Tiempo de actividad de Windows", lastRequest: "Última solicitud",
+    requestTime: "Solicitud recibida", offlineAt: "Sin conexión desde",
+    uptimeHint: "El inicio rápido puede conservar el tiempo de actividad de Windows tras apagar el PC.",
+    findOld: "Revisar sensores sin vinculación", noneOld: "Sin sensores pendientes.",
+    removeOld: "Eliminar", confirmOld: "¿Eliminar este sensor sin vinculación del registro? Revisa antes tus automatizaciones.",
     cancelPair: "Cancelar vinculación",
     rename: "Cambiar nombre del PC",
     name: "Nombre privado (deja en blanco para restablecer)",
@@ -118,7 +136,7 @@ const privatePcLabels = {
     automation: "Permisos para automatizaciones",
     apply: "Guardar permisos de automatización",
     expose: "Otros usuarios de Home Assistant podrían ver los datos seleccionados. Pueden quedar en el historial y en las trazas. Los comandos habilitados permiten que las automatizaciones controlen este PC. ¿Continuar?",
-    reasons: { manual: "Desconexión manual", shutdown: "Apagado solicitado", restart: "Reinicio solicitado",
+    reasons: { manual: "Desconexión manual", logoff: "Sesión cerrada", shutdown: "Apagado solicitado", restart: "Reinicio solicitado",
       suspend: "Suspensión solicitada", connection_lost: "Comunicación perdida", unknown: "Desconocido" },
     field: { disconnect_reason: "Motivo de desconexión", activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
       media_state: "Estado multimedia", media_player: "Reproductor", media_session_count: "Sesiones",
@@ -199,6 +217,17 @@ const privatePcStyles = `
   .summary { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
     gap:5px; width:100%; text-align:left; padding:5px 0; border:0; }
   .summary strong { font-size:16px; flex:1; }
+  .pc-title { display:flex; align-items:center; gap:8px; flex:1 1 135px; }
+  .pc-title ha-icon { flex:none; --mdc-icon-size:20px; color:var(--sub); }
+  .pc-title small { font-weight:400; margin:0 0 2px; }
+  .pc-title span { font-size:clamp(16px, 4vw, 19px); }
+  .machine { margin:8px 0; }
+  .machine div { padding:8px 10px; }
+  .machine dd { font-variant-numeric:tabular-nums; }
+  .machine .history { grid-column:1/-1; background:none; padding:2px 0; }
+  .machine .history dd { font-size:14px; }
+  .state.transition { color:var(--warning-color,#d99218); }
+  ha-card > header { margin-bottom:10px; }
   .summary .state { margin-left:auto; }
   .summary .arrow { color:var(--sub); font-size:18px; }
   .gear { border:0; color:var(--sub); padding:0; width:40px; height:40px; font-size:23px; }
@@ -218,9 +247,15 @@ function pcLabels(hass) {
 }
 
 function pcNames(entries, labels) {
-  const names = entries.map(({ name, physical }, i) => physical
-    ? [labels.physical, name].filter(Boolean).join(" · ")
-    : name || (entries.length === 1 ? labels.myPc : "PC " + (i + 1)));
+  const sessions = entries.filter(v => !v.physical);
+  let index = 0;
+  const names = entries.map(({ name, physical, grants, own_session }) => {
+    if (physical) return [labels.physical, name].filter(Boolean).join(" · ");
+    index++;
+    if (name) return name;
+    if (sessions.length === 1) return grants || own_session ? labels.sessionName : labels.myPc;
+    return "PC " + index;
+  });
   return names.map((name, i) => names.indexOf(name) === names.lastIndexOf(name) ? name : name + " · " + (i + 1));
 }
 
@@ -483,6 +518,23 @@ class PrivatePcCard extends HTMLElement {
       this.node(administration, "summary", this.labels.administration);
       this.node(administration, "small", this.labels.powerAdmin);
       this.button(administration, this.labels.pairPower, () => startPairing(true));
+      const old = this.node(administration, "div");
+      const review = async () => {
+        old.replaceChildren();
+        const ids = await this.call("orphan_sensors");
+        if (!ids.length) this.node(old, "small", this.labels.noneOld);
+        for (const entity_id of ids) {
+          const row = this.node(old, "div");
+          row.className = "actions";
+          this.node(row, "code", entity_id);
+          this.button(row, this.labels.removeOld, async () => {
+            if (!confirm(this.labels.confirmOld + "\n" + entity_id)) return;
+            await this.call("remove_orphan", { entity_id });
+            await review();
+          }).className = "danger";
+        }
+      };
+      this.button(administration, this.labels.findOld, review);
     }
     this.message = this.node(card, "div");
     this.message.className = "note";
@@ -536,18 +588,49 @@ class PrivatePcCard extends HTMLElement {
     return sessions.find(s => s.id === select.value) || current;
   }
 
+  formatTime(iso) {
+    if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+    const options = { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit",
+      minute: "2-digit", second: "2-digit", timeZone: this.ha.config?.time_zone };
+    const language = (this.ha.language || "en").replace("_", "-");
+    try { return new Date(iso).toLocaleString(language, options); }
+    catch { return new Date(iso).toISOString(); }
+  }
+
+  updateTimeline(item, value) {
+    const { changed, uptime, request } = item.timeline;
+    const time = this.formatTime(value.changed_at);
+    changed.parentElement.children[0].textContent = value.available ? this.labels.changed : this.labels.offlineAt;
+    changed.parentElement.hidden = !time;
+    changed.textContent = time;
+    const seconds = value.uptime_seconds;
+    const active = value.available && Number.isInteger(seconds) && seconds >= 0;
+    uptime.parentElement.hidden = !active;
+    const days = Math.floor(seconds / 86400);
+    uptime.textContent = active ? (days ? days + " d " : "") + Math.floor(seconds / 3600) % 24
+      + " h " + Math.floor(seconds / 60) % 60 + " min" : "";
+    const last = this.formatTime(value.requested_at);
+    const reason = this.labels.reasons[value.last_request];
+    const same = value.disconnect_reason && value.disconnect_reason === value.last_request;
+    request.parentElement.hidden = !(last && reason) || !!value.power_request || value.power === "suspending";
+    request.parentElement.children[0].textContent = same ? this.labels.requestTime : this.labels.lastRequest;
+    request.textContent = last && reason ? (same ? last : reason + " · " + last) : "";
+  }
+
   updatePc(device, value) {
     const { status, controls, address, metrics } = this.fields.get(device);
     const state = value.power && !["unknown", "awake"].includes(value.power) ? value.power : value.activity;
-    status.textContent = this.labels.activity[state] || (value.available ? this.labels.connected :
+    const transition = value.physical && state === "shutting_down" && this.labels.transition[value.power_request];
+    status.textContent = transition || this.labels.activity[state] || (value.available ? this.labels.connected :
       value.physical ? this.labels.activity.offline : this.labels.offline);
-    status.className = value.available ? "state live" : "state";
+    status.className = transition ? "state transition" : value.available ? "state live" : "state";
     if (address) {
       address.hidden = !value.ip;
       address.textContent = value.ip ? this.labels.ip + " · " + value.ip : "";
     }
     const item = this.fields.get(device);
     item.latest = value;
+    if (item.timeline) this.updateTimeline(item, value);
     const target = this.updateSessions(item, value);
     item.targetId = target?.id;
     item.expectedState = target?.state;
@@ -562,7 +645,8 @@ class PrivatePcCard extends HTMLElement {
       }
       if (key === "media_state") text = this.labels.mediaStates[raw];
       if (key === "media_session_count" && raw != null) text = String(raw);
-      if (["power", "display"].includes(key)) text = this.labels.states[raw] || this.labels.activity[raw];
+      if (["power", "display"].includes(key)) text = transition || this.labels.states[raw] || this.labels.activity[raw];
+      if (value.physical && key === "power") output.parentElement.hidden = !value.available;
       if (key.startsWith("media_")) output.parentElement.hidden = raw == null;
       if (key === "media_type") text = this.labels.mediaTypes[raw];
       if (typeof raw === "boolean") text = raw ? this.labels.yes : this.labels.no;
@@ -596,7 +680,7 @@ class PrivatePcCard extends HTMLElement {
       if (generation !== this.generation) return;
       clearTimeout(this.expiry);
       this.expiry = setTimeout(() => this.reset(), 5500);
-      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.rights, v.grants, v.shared, v.name, v.automation, v.rule_names]));
+      const signature = JSON.stringify(rows.map(([id, v]) => [id, v.physical, v.rights, v.grants, v.shared, v.name, v.automation, v.rule_names]));
       if (this.signature !== signature) {
         this.content.replaceChildren();
         this.fields = new Map();
@@ -666,7 +750,15 @@ class PrivatePcCard extends HTMLElement {
     header.className = "pc-head";
     const summary = this.node(header, compact ? "button" : "div");
     summary.className = "summary";
-    this.node(summary, compact ? "strong" : "h3", title);
+    const heading = this.node(summary, compact ? "strong" : "h3");
+    heading.className = "pc-title";
+    const icon = this.node(heading, "ha-icon");
+    icon.setAttribute("icon", value.physical ? "mdi:desktop-tower" : "mdi:account-circle-outline");
+    icon.setAttribute("aria-hidden", "true");
+    const caption = this.node(heading, "span");
+    const alias = value.physical && value.name && title.startsWith(this.labels.physical + " · ");
+    if (alias) this.node(caption, "small", this.labels.physical);
+    this.node(caption, "span", alias ? title.slice(this.labels.physical.length + 3) : title);
     const status = this.node(summary, "span");
     const body = this.node(section, "div");
     if (compact) {
@@ -689,7 +781,7 @@ class PrivatePcCard extends HTMLElement {
     for (const key of ["power", "display", "disconnect_reason", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
-      if (value.physical || ["window", "media", "disconnect_reason"].includes(key)) entry.className = "wide";
+      if (value.physical ? !value.grants : ["window", "media", "disconnect_reason"].includes(key)) entry.className = "wide";
       this.node(entry, "dt", this.label(key, value.rule_names));
       metrics.set(key, this.node(entry, "dd"));
     }
@@ -699,6 +791,20 @@ class PrivatePcCard extends HTMLElement {
     const controls = this.node(body, "div");
     controls.className = "actions";
     const item = { status, controls, address, metrics, title, section, body, summary, playerSelect };
+    if (value.physical) {
+      grid.className = "machine";
+      if (value.grants) {
+        const metric = (label, style = "") => {
+          const entry = this.node(grid, "div");
+          entry.className = style;
+          this.node(entry, "dt", label);
+          return this.node(entry, "dd");
+        };
+        item.timeline = { changed: metric(this.labels.changed), uptime: metric(this.labels.uptime, "wide"),
+          request: metric(this.labels.lastRequest, "history") };
+        item.timeline.uptime.parentElement.title = this.labels.uptimeHint;
+      }
+    }
     playerSelect.onchange = () => this.updatePc(device, item.latest);
     this.fields.set(device, item);
     for (const [action, text] of [["play_pause", this.labels.play_pause], ["lock", this.labels.lock]]) {
@@ -736,7 +842,7 @@ class PrivatePcCard extends HTMLElement {
     };
     const rename = this.node(settings, "details");
     this.node(rename, "summary", this.labels.rename);
-    const name = this.node(this.node(rename, "label", this.labels.name), "input");
+    const name = this.node(this.node(rename, "label", value.physical ? this.labels.machineName : this.labels.name), "input");
     name.maxLength = 64;
     name.autocomplete = "off";
     name.value = value.name || "";
@@ -744,12 +850,13 @@ class PrivatePcCard extends HTMLElement {
     if (Array.isArray(value.automation)) {
       const options = this.node(settings, "details");
       this.node(options, "summary", this.labels.automation);
-      this.node(options, "small", this.labels.infoHint);
+      this.node(options, "small", value.physical ? this.labels.machineInfo : this.labels.infoHint);
       const chosen = this.permissions(options, value.rights, value.rule_names, value.automation);
       this.button(options, this.labels.apply, () => {
         const rights = chosen();
         const added = rights.filter(key => !value.automation.includes(key));
-        if (added.length && !confirm(title + "\n" + added.map(key => this.label(key, value.rule_names, true)).join(", ") + "\n" + this.labels.expose)) return;
+        const warning = value.physical ? this.labels.machineExpose : this.labels.expose;
+        if (added.length && !confirm(title + "\n" + added.map(key => this.label(key, value.rule_names, true)).join(", ") + "\n" + warning)) return;
         return this.call("automation", { device, rights });
       });
     } else if (typeof value.shared === "boolean") {

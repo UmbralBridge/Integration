@@ -29,7 +29,11 @@ HELLO = vol.Any(
     {vol.Required("type"): "pair", vol.Required("code"): IDENTIFIER},
     {vol.Required("type"): "resume", vol.Required("credential"): vol.All(str, vol.Match(r"^[a-f0-9]{64}\Z"))},
 )
-POWER_REPORT = vol.Schema({vol.Required("type"): "power", vol.Required("event"): vol.In(POWER_EVENTS)})
+POWER_REPORT = vol.Schema({
+    vol.Required("type"): "power",
+    vol.Required("event"): vol.In(POWER_EVENTS),
+    vol.Optional("uptime_seconds"): vol.All(int, vol.Range(min=0, max=2**32 - 1)),
+})
 REPORT = vol.Schema({
     "type": "hass_agent/private",
     "op": "report",
@@ -96,7 +100,7 @@ class DeviceView(HomeAssistantView):
                     session, reply = await open_device(self.hass, access, store, hello)
                 physical = hello["type"] in ("pair_power", "resume_power")
                 if physical:
-                    await ws.send_json(reply)
+                    await ws.send_json({**reply, "supports_uptime": True})
                     if hello["type"] == "pair_power":
                         return ws
                 else:
@@ -111,9 +115,9 @@ class DeviceView(HomeAssistantView):
                 if physical:
                     if frame.type != WSMsgType.TEXT:
                         break
-                    event = POWER_REPORT(frame.json())["event"]
+                    report = POWER_REPORT(frame.json())
                     async with lock:
-                        await power_report(self.hass, access, session, event)
+                        await power_report(self.hass, access, session, report["event"], report.get("uptime_seconds"))
                     await ws.send_json({"type": "power_ok"})
                     continue
                 if frame.type == WSMsgType.CLOSE and frame.data == 1000:
@@ -147,8 +151,11 @@ async def async_register(hass, config):
     # Invalidate cached dashboard modules even when upgrading from an older release.
     content = await hass.async_add_executor_job(card.read_bytes)
     frontend.add_extra_js_url(hass, f"{CARD_URL}?v={sha256(content).hexdigest()[:16]}")
-    store = Store(hass, 1, KEY, private=True)
-    access = PrivateAccess(await store.async_load() or {})
+    store = Store(hass, 1, KEY, private=True, atomic_writes=True)
+    devices = await store.async_load()
+    if devices is not None and not isinstance(devices, dict):
+        raise ValueError("Invalid private PC registry")
+    access = PrivateAccess(devices if devices is not None else {})
     access.set_enabled(DOMAIN in config)
     hass.data[KEY] = (access, store, asyncio.Lock())
     hass.http.register_view(DeviceView(hass))
@@ -180,7 +187,8 @@ async def async_set_enabled(hass, enabled):
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hass_agent/private",
-        vol.Required("op"): vol.In(("start", "start_power", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
+        vol.Required("op"): vol.In(("start", "start_power", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation", "orphan_sensors", "remove_orphan")),
+        vol.Optional("entity_id"): vol.All(str, vol.Length(max=255)),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
         vol.Optional("pairing_id"): IDENTIFIER,

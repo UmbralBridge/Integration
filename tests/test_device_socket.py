@@ -156,7 +156,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_normal_close_notice_and_reconnect(self):
         ws = await self.pair()
-        for reason in ("manual", "shutdown", "restart", "unknown"):
+        for reason in ("manual", "logoff", "shutdown", "restart", "unknown"):
             await ws.send_json(self.report)
             self.assertTrue((await ws.receive_json())["success"])
             self.assertNotIn("disconnect_reason", await self.owner_call("read"))
@@ -171,6 +171,51 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("window", data)
             ws, _ = await self.connect(type="resume", credential=self.secret)
         await ws.close()
+
+    async def test_physical_uptime_is_optional_and_strict(self):
+        code = self.access.start("owner", physical=True)
+        _, setup = await self.connect(type="pair_power", code=code)
+        self.device = setup["device"]
+        for bad in (-1, True, 2**32, 4.5, "12", None):
+            ws, hello = await self.connect(type="resume_power", credential=setup["credential"])
+            self.assertTrue(hello["supports_uptime"])
+            await ws.send_json(dict(type="power", event="awake", uptime_seconds=bad))
+            self.assertEqual((await ws.receive_json())["type"], "device_denied")
+        ws, _ = await self.connect(type="resume_power", credential=setup["credential"])
+        await ws.send_json(dict(type="power", event="awake", uptime_seconds=123456))
+        self.assertEqual((await ws.receive_json())["type"], "power_ok")
+        self.assertEqual((await self.owner_call("read"))["uptime_seconds"], 123456)
+        await ws.close()
+
+    async def test_only_admin_can_remove_restored_unlinked_sensor_after_recheck(self):
+        await self.pair()
+        entries = {
+            key: SimpleNamespace(entity_id=key, unique_id=private.sensor_id(device), platform="hass_agent")
+            for key, device in (("sensor.old", "unlinked"), ("sensor.paired", self.device),
+                                ("sensor.online", "online"), ("sensor.other", "other"))
+        }
+        entries["sensor.other"].platform = "other"
+        registry = SimpleNamespace(entities=entries, async_remove=MagicMock())
+        self.hass.states = SimpleNamespace(get=lambda key: SimpleNamespace(
+            state="awake" if key == "sensor.online" else "unavailable", attributes={"restored": True}))
+        with patch.dict(sys.modules, {
+            "homeassistant.helpers": SimpleNamespace(entity_registry=SimpleNamespace(async_get=lambda _: registry)),
+            "test_device.const": SimpleNamespace(DOMAIN="hass_agent"),
+        }):
+            self.owner.is_admin = False
+            with self.assertRaises(PermissionError):
+                await self.owner_call("orphan_sensors")
+            with self.assertRaises(PermissionError):
+                await self.owner_call("remove_orphan", entity_id="sensor.old")
+            self.owner.is_admin = True
+            self.assertEqual(await self.owner_call("orphan_sensors"), ["sensor.old"])
+            self.access.devices["unlinked"] = {}
+            with self.assertRaises(PermissionError):
+                await self.owner_call("remove_orphan", entity_id="sensor.old")
+            registry.async_remove.assert_not_called()
+            del self.access.devices["unlinked"]
+            await self.owner_call("remove_orphan", entity_id="sensor.old")
+            registry.async_remove.assert_called_once_with("sensor.old")
 
     async def test_targeted_player_is_ephemeral_and_never_redirected(self):
         ws = await self.pair()

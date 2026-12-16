@@ -7,7 +7,6 @@ import logging
 import math
 from dataclasses import replace
 from datetime import datetime
-from hashlib import sha256
 from typing import Any
 
 from homeassistant.components.mqtt.models import ReceiveMessage
@@ -33,7 +32,7 @@ from homeassistant.helpers.translation import async_get_translations
 
 from .const import DOMAIN, SIGNAL_SENSORS_UPDATED
 from .entity import HassAgentAvailableEntity, async_get_agent_device
-from .private_access import sensor_values
+from .private_access import sensor_id, sensor_values
 from .sensor_keys import with_current_sensor_keys
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,9 +68,17 @@ class PrivateActivitySensor(SensorEntity):
     _attr_translation_key = "pc_activity"
 
     def __init__(self, device, values):
-        self._attr_unique_id = f"pc_activity_{sha256(device.encode()).hexdigest()}"
-        self._attr_name = f"PC {device[-8:]} activity"
+        self._attr_unique_id = sensor_id(device)
+        self._fallback_name = f"PC {device[-8:]} activity"
+        self._attr_name = self._fallback_name
+        self._registered = False
         self.update_values(values)
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        # Register with a stable anonymous name, then show the permitted alias.
+        self._registered = True
+        self._attr_name = self._attr_extra_state_attributes.get("name") or self._fallback_name
 
     @callback
     def update_values(self, values):
@@ -82,6 +89,8 @@ class PrivateActivitySensor(SensorEntity):
             return
         self._attr_available = values is not None
         self._attr_native_value, self._attr_extra_state_attributes = state, attributes
+        if self._registered:
+            self._attr_name = attributes.get("name") or self._fallback_name
         if self.hass is not None and self.entity_id is not None:
             self.async_write_ha_state()
 

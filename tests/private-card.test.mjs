@@ -320,6 +320,71 @@ test("picker provides a localized description", () => {
 
 const admin = { ...owner, user: { id: "owner", is_admin: true } };
 
+test("machine timeline uses the HA timezone and personal session names stay independent", async () => {
+  const card = new Card();
+  const pc = { physical: true, grants: {}, rights: ["power", "disconnect_reason", "name"],
+    available: true, power: "awake", changed_at: "2026-12-16T11:01:37Z", uptime_seconds: 93780 };
+  const session = { grants: {}, rights: ["disconnect_reason"], disconnect_reason: "logoff" };
+  try {
+    card.hass = { ...admin, language: "es", config: { time_zone: "America/Santiago" },
+      callWS: async ({op, device}) => op === "list" ? ["machine", "personal"] : device === "machine" ? pc : session };
+    await flush();
+    const item = card.fields.get("machine");
+    assert.equal(card.fields.get("personal").title, "Mi sesión");
+    assert.match(card.content.text(), /Sesión cerrada/);
+    assert.match(item.timeline.changed.textContent, /8:01:37/);
+    assert.equal(item.timeline.uptime.textContent, "1 d 2 h 3 min");
+    assert.match(item.settings.text(), /Alias del equipo/);
+    assert.doesNotMatch(item.settings.text(), /comandos de automatización/);
+    for (const [request, label] of [["shutdown", "Apagando"], ["restart", "Reiniciando"]]) {
+      Object.assign(pc, { power: "shutting_down", power_request: request });
+      await card.refresh();
+      assert.equal(item.status.textContent, label);
+      assert.equal(item.metrics.get("power").textContent, label);
+    }
+    Object.assign(pc, { available: false, power: "unknown", power_request: undefined, disconnect_reason: "restart",
+      last_request: "restart", requested_at: pc.changed_at });
+    await card.refresh();
+    assert.ok(item.timeline.uptime.parentElement.hidden);
+    assert.match(item.timeline.request.textContent, /8:01:37/);
+    assert.match(card.text(), /Solicitud recibida/);
+    assert.match(card.text(), /Sin conexión desde/);
+    assert.equal(item.status.textContent, "Sin conexión");
+    Object.assign(pc, { available: true, power: "awake", disconnect_reason: undefined });
+    await card.refresh();
+    assert.match(item.timeline.request.textContent, /Reinicio solicitado/);
+    card.hass = { ...owner, user: { id: "guest" }, callWS: async ({op}) => op === "list" ? ["machine"]
+      : { physical: true, rights: ["power"], power: "awake", available: true } };
+    await flush();
+    assert.equal(card.fields.get("machine").timeline, undefined);
+    assert.doesNotMatch(card.text(), /8:01:37|Reinicio solicitado/);
+  } finally { card.reset(); }
+});
+
+test("unlinked sensor removal needs an explicit review and confirmation", async () => {
+  const card = new Card();
+  const calls = [];
+  try {
+    card.hass = { ...admin, language: "es", callWS: async msg => {
+      if (msg.op === "list") return [];
+      if (msg.op === "orphan_sensors") return calls.length ? [] : ["sensor.old"];
+      calls.push(msg);
+    }};
+    await flush();
+    const find = text => card.shadowRoot.all().find(el => el.textContent === text);
+    assert.ok(!find("Eliminar"));
+    await find("Revisar sensores sin vinculación").onclick();
+    globalThis.confirm = () => false;
+    await find("Eliminar").onclick();
+    assert.equal(calls.length, 0);
+    globalThis.confirm = () => true;
+    await find("Eliminar").onclick();
+    assert.equal(calls[0].op, "remove_orphan");
+    assert.equal(calls[0].entity_id, "sensor.old");
+    assert.ok(!find("Eliminar"));
+  } finally { card.reset(); delete globalThis.confirm; }
+});
+
 test("a shared physical PC appears automatically without setup, controls or settings", async () => {
   const card = new Card();
   let visible = true;

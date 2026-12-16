@@ -15,7 +15,24 @@ from custom_components.hass_agent.sensor import (
     SENSOR_DESCRIPTIONS,
     HassAgentCustomSensor,
     HassAgentSystemSensor,
+    PrivateActivitySensor,
 )
+
+
+async def test_private_sensor_alias_requires_current_permission():
+    sensor = PrivateActivitySensor("machine-12345678", {"power": "awake", "name": "Studio"})
+    uid = sensor.unique_id
+    assert sensor.name == "PC 12345678 activity"
+    await sensor.async_added_to_hass()
+    assert sensor.name == "Studio"
+    sensor.update_values({"power": "awake"})
+    assert sensor.name == "PC 12345678 activity"
+    sensor.update_values({"power": "awake", "name": "New alias"})
+    assert sensor.name == "New alias"
+    sensor.update_values(None)
+    assert sensor.name == "PC 12345678 activity"
+    assert sensor.unique_id == uid
+
 
 DEVICE = SimpleNamespace(
     name="MY-PC",

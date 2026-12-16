@@ -24,6 +24,14 @@ The physical PC appears automatically on the owner's full and compact cards. Und
 
 The owner may separately publish power, disconnect reason and the chosen alias to an automation sensor. No user sessions are correlated by IP. A missing heartbeat expires after eight seconds. Shutdown and restart labels describe requests observed before loss of contact. Offline status alone cannot confirm a power-off. Unpairing revokes the machine credential on the next report and leaves personal pairings intact.
 
+The physical PC owner's card displays the last state change observed by Home Assistant, Windows uptime when available, and the last power request followed by a disconnect. Times use the Home Assistant time zone. The request time can precede detection of the disconnect. Repeated reports do not change either timestamp. A request followed by an awake report without a disconnect is discarded. These timestamps are kept in memory until integration reload or Home Assistant restart. Windows uptime may include sleep and can survive Fast Startup. None of these times are published to a sensor or included in a basic read grant.
+
+## Pairing and old sensors
+
+Pairings are saved together using atomic writes. Adding the physical PC preserves existing personal credentials and permissions. If a saved connection is rejected, verify the account and existing entries before pairing again. A new code creates a new ID. Never use an IP address to infer a link to a previous account.
+
+The shared sensor shows the alias only while the owner publishes the name. Its ID stays stable. Under **Administration → Review unlinked sensors**, an administrator can check unavailable restored sensors from this integration. Review automation references before confirming removal. The integration checks again that no paired PC uses that sensor. Nothing is removed automatically.
+
 ## Dashboard views
 
 Choose a view in the visual card editor. The gear next to each PC opens its owner settings, including renaming, automation permissions, access grants and connection details.
@@ -105,6 +113,7 @@ Run `python tests/test_private_access.py` and `node --test tests/private-card.te
 Enable `disconnect_reason` separately for automations or other users. It appears only while offline and clears on the next report. The integration keeps this information in memory. Publishing it can leave a record in Home Assistant history.
 
 - `manual` means the client explicitly disconnected or exited.
+- `logoff` means Windows confirmed a personal session sign-out.
 - `shutdown`, `restart` and `suspend` indicate a reported request. They cannot confirm completion.
 - `connection_lost` means reports expired without a recognized power transition. This includes network failures and missed shutdown notices.
 - `unknown` means there is insufficient information, including after a Home Assistant restart.

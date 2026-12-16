@@ -3,6 +3,8 @@
 import asyncio
 import secrets
 from copy import deepcopy
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from hashlib import sha256
 from time import monotonic
 from typing import NamedTuple
@@ -14,7 +16,7 @@ PLAYBACK_FIELDS = ("media_playing", "media_type", "media_counts_as_activity")
 SESSION_FIELDS = ("media_state", "media_player", "media_session_count")
 MEDIA_STATES = ("playing", "paused", "stopped", "unknown")
 MEDIA_TYPES = ("music", "video", "unknown")
-CLOSE_REASONS = ("manual", "shutdown", "restart", "unknown")
+CLOSE_REASONS = ("manual", "logoff", "shutdown", "restart", "unknown")
 POWER_RIGHTS = ("power", "disconnect_reason", "name")
 POWER_EVENTS = ("awake", "suspend", "shutdown", "restart", "unknown")
 RIGHTS = (*COARSE, "disconnect_reason", "name", "ip", "window", "media", *PLAYBACK_FIELDS, *SESSION_FIELDS, *RULES, *COMMANDS)
@@ -38,6 +40,10 @@ def automation_rights(pc):
     if pc.get("physical"):
         return [key for key in pc.get("automation", ()) if key in POWER_RIGHTS]
     return pc.get("automation", list(COARSE) if pc.get("shared") else [])
+
+
+def sensor_id(device):
+    return f"pc_activity_{sha256(device.encode()).hexdigest()}"
 
 
 def sensor_values(values):
@@ -73,6 +79,28 @@ class Pairing(NamedTuple):
     reference: str
 
 
+@dataclass
+class MachineTimeline:
+    """One live state and the last request followed by a disconnect. Never persisted."""
+
+    event: str = ""
+    changed_at: str = ""
+    uptime: int | None = None
+    last_request: str | None = None
+    requested_at: str | None = None
+
+    def update(self, event, uptime=None):
+        if event != self.event:
+            self.event = event
+            self.changed_at = datetime.now(UTC).isoformat(timespec="milliseconds")
+        self.uptime = uptime
+
+    def offline(self, reason):
+        if self.event == reason and reason in ("shutdown", "restart", "suspend"):
+            self.last_request, self.requested_at = reason, self.changed_at
+        self.update("offline")
+
+
 class PrivateAccess:
     """Scope grants to one PC. The calling account always comes from Home Assistant."""
 
@@ -83,6 +111,7 @@ class PrivateAccess:
         self.pending = {}
         self.activity = {}
         self.disconnected = {}
+        self.timelines = {}
         self.on_activity = None
         self.enabled = True
 
@@ -97,6 +126,7 @@ class PrivateAccess:
                 timer.cancel()
             self.activity.clear()
             self.disconnected.clear()
+            self.timelines.clear()
         for device in self.devices:
             self.notify(device)
 
@@ -111,6 +141,10 @@ class PrivateAccess:
         self.notify(device)
 
     def drop_activity(self, device, reason=None):
+        if device not in self.devices or not reason:
+            self.timelines.pop(device, None)
+        elif device in self.timelines:
+            self.timelines[device].offline(reason)
         previous = self.activity.pop(device, None)
         self.disconnected.pop(device, None)
         if previous:
@@ -133,7 +167,7 @@ class PrivateAccess:
         if not self.enabled:
             self.on_activity(device, None)
         elif device not in self.activity:
-            if "disconnect_reason" in selected:
+            if "disconnect_reason" in selected or "name" in selected:
                 self.on_activity(device, {"activity": "offline", **self.fields(device, selected)})
             else:
                 self.on_activity(device, OFFLINE if selected == set(COARSE) else {"activity": "offline"})
@@ -228,6 +262,15 @@ class PrivateAccess:
         pc = self.devices[device]
         if pc.get("physical"):
             result.update(physical=True, available=device in self.activity)
+            if timeline := self.timelines.get(device):
+                if timeline.event in ("shutdown", "restart"):
+                    result["power_request"] = timeline.event
+                if user == pc["owner"]:
+                    result["changed_at"] = timeline.changed_at
+                    if timeline.uptime is not None:
+                        result["uptime_seconds"] = timeline.uptime
+                    if timeline.last_request:
+                        result.update(last_request=timeline.last_request, requested_at=timeline.requested_at)
         if user == pc["owner"]:
             # The full list may contain titles from background applications.
             snapshot = self.snapshot(device)
@@ -338,11 +381,14 @@ async def check_session(hass, access, session, *, physical=False):
         raise PermissionError
 
 
-async def power_report(hass, access, session, event):
+async def power_report(hass, access, session, event, uptime_seconds=None):
     """Machine-only connection. No user information, command queue or peer address."""
     await check_session(hass, access, session, physical=True)
     if event not in POWER_EVENTS:
         raise PermissionError
+    if uptime_seconds is not None and (type(uptime_seconds) is not int or not 0 <= uptime_seconds <= 2**32 - 1):
+        raise PermissionError
+    access.timelines.setdefault(session[0], MachineTimeline()).update(event, uptime_seconds)
     power = {"awake": "awake", "suspend": "suspending"}.get(event, "shutting_down")
     access.update_activity(session[0], ("unknown", power, "unknown"), None,
                            reason=None if event == "awake" else event)
@@ -429,6 +475,32 @@ async def handle_private(hass, access, store, user, msg):
     if not account:
         raise PermissionError
     op = msg["op"]
+    if op in ("orphan_sensors", "remove_orphan"):
+        if not account.is_admin:
+            raise PermissionError
+        from homeassistant.helpers import entity_registry as er
+        from .const import DOMAIN
+
+        registry = er.async_get(hass)
+        linked = {sensor_id(key) for key in access.devices}
+        candidates = []
+        for entry in registry.entities.values():
+            uid = entry.unique_id
+            if (entry.platform != DOMAIN or not entry.entity_id.startswith("sensor.")
+                    or not isinstance(uid, str) or not uid.startswith("pc_activity_") or uid in linked):
+                continue
+            digest = uid.removeprefix("pc_activity_")
+            if len(digest) != 64 or not all(c in "0123456789abcdef" for c in digest):
+                continue
+            state = hass.states.get(entry.entity_id)
+            if state and state.state == "unavailable" and state.attributes.get("restored") is True:
+                candidates.append(entry.entity_id)
+        if op == "orphan_sensors":
+            return sorted(candidates)
+        if msg["entity_id"] not in candidates:
+            raise PermissionError
+        registry.async_remove(msg["entity_id"])
+        return {}
     if op in ("start", "start_power"):
         if op == "start_power" and not account.is_admin:
             raise PermissionError
@@ -454,6 +526,7 @@ async def handle_private(hass, access, store, user, msg):
                 continue
             if op == "choices":
                 devices.append({"device": key, "name": pc.get("name", "") if "name" in rights else "",
+                                **({"own_session": True} if owner == user and not pc.get("physical") else {}),
                                 **({"physical": True} if pc.get("physical") else {})})
             else:
                 devices.append(key)
