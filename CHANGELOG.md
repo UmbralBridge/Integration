@@ -2,6 +2,15 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.9
+
+Install this integration first, restart Home Assistant and refresh the dashboard. Then upgrade to [Windows 10.15.0-beta.10](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.10) without replacing existing pairings.
+
+- Show the last observed state change, Windows uptime and the last power request followed by disconnection on the physical PC owner's card. Times use the Home Assistant time zone and stay private. The integration clears its observed timestamps on reload or restart.
+- Distinguish shutdown, restart and personal sign-out when reported by Windows. Uptime may include sleep and persist across Fast Startup.
+- Save pairings atomically and keep existing personal sessions separate from service credentials.
+- Show the alias on the shared sensor when the owner publishes the name. Administrators can review restored, unlinked activity sensors and explicitly confirm removal after checking automation references.
+
 ## 10.15.0-beta.8
 
 Install this integration first, restart Home Assistant and reload the dashboard. Use [Windows 10.15.0-beta.9](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.9) for the new installer flow.
