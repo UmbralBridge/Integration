@@ -2,6 +2,15 @@
 
 The Windows fork has its own [releases](https://github.com/genio720/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.8
+
+Install this integration first, restart Home Assistant and reload the dashboard. Use [Windows 10.15.0-beta.9](https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.9) for the new installer flow.
+
+- Authorized physical PCs appear automatically in compact and full views. Existing pairings stay valid.
+- Owners can open **Share basic status** to grant or revoke read access to the machine alias, connection, power and disconnect reason. Personal session data, commands and automation permissions stay separate.
+- New physical pairings require a Home Assistant administrator. Use **Administration → Pair physical PC** to copy the HTTPS address and single-use code together. Manual entry also works with earlier installers.
+- The pairing panel closes automatically when the matching code is consumed. **Pair my session** remains available for personal accounts.
+
 ## 10.15.0-beta.7
 
 Experimental power service preview. Install this integration first, restart Home Assistant and reload the dashboard. Pair the physical PC from Windows Setup 10.15.0-beta.8. Each user can pair their own session separately from the desktop app.
