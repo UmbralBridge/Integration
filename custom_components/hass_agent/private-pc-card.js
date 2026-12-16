@@ -11,7 +11,18 @@ const privatePcLabels = {
     infoHint: "These permissions apply to the shared sensor and automation commands. They do not change this card. Other users may see published data in Home Assistant history.",
     sessionCode: "Personal session code",
     powerCode: "Physical PC code",
-    pairingHint: "Use this code in the Companion app within two minutes. For Windows Setup, cancel and choose “Pair physical PC”.",
+    pairingHint: "Use this code in the Companion app within two minutes. It links only your Windows session.",
+    administration: "Administration",
+    setupCopy: "Copy for Windows Setup",
+    setupHint: "Paste into the code field in Windows Setup within two minutes. Check the HTTPS address before confirming. The PC will appear automatically.",
+    setupManual: "Enter the address separately or use an older installer",
+    setupData: "Windows Setup data",
+    powerAccess: "Share basic status",
+    powerAccessHint: "This user will see the PC alias, connection status, power and disconnect reason. Personal sessions and controls stay private.",
+    powerGrant: "Give read access",
+    powerRevoke: "Revoke read access",
+    powerConfirm: "Share basic PC status with this user?",
+    powerAdmin: "Use this once during Windows Setup. Authorized PCs appear automatically, even before Windows sign-in.",
     result: "Result of rule",
     error: "Request denied or unavailable.",
     command_pending: "Waiting for the PC to collect the previous command.",
@@ -72,7 +83,18 @@ const privatePcLabels = {
     infoHint: "Estos permisos afectan al sensor compartido y a los comandos de automatización. La tarjeta privada sigue igual. Otros usuarios podrían ver los datos publicados en el historial.",
     sessionCode: "Código de sesión personal",
     powerCode: "Código del equipo físico",
-    pairingHint: "Usa este código en la aplicación Companion antes de dos minutos. Para el instalador de Windows, cancela y elige «Vincular equipo físico».",
+    pairingHint: "Usa este código en la aplicación Companion antes de dos minutos. Solo vincula tu sesión de Windows.",
+    administration: "Administración",
+    setupCopy: "Copiar para el instalador",
+    setupHint: "Pega los datos en el campo de código del instalador de Windows antes de dos minutos. Revisa la dirección HTTPS antes de confirmar. El equipo aparecerá automáticamente.",
+    setupManual: "Introducir la dirección por separado o usar un instalador anterior",
+    setupData: "Datos del instalador de Windows",
+    powerAccess: "Compartir estado básico",
+    powerAccessHint: "Esta persona verá el alias, la conexión, la energía y el motivo de desconexión del equipo. Las sesiones personales y los controles siguen siendo privados.",
+    powerGrant: "Dar acceso de lectura",
+    powerRevoke: "Revocar acceso de lectura",
+    powerConfirm: "¿Compartir el estado básico del equipo con esta persona?",
+    powerAdmin: "Se usa una sola vez durante la instalación en Windows. Los equipos autorizados aparecen automáticamente, incluso antes de iniciar sesión en Windows.",
     result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
     command_pending: "El PC aún no ha recibido la orden anterior.",
@@ -302,7 +324,8 @@ class PrivatePcCard extends HTMLElement {
   set hass(value) {
     const labels = pcLabels(value);
     if (this.ha?.user.id !== value.user.id) this.filter = "";
-    if (this.labels !== labels || this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id) {
+    if (this.labels !== labels || this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id ||
+        this.ha?.user.is_admin !== value.user.is_admin) {
       this.labels = labels;
       this.reset();
       this.ha = value;
@@ -411,38 +434,56 @@ class PrivatePcCard extends HTMLElement {
     const codeTitle = this.node(pairing, "strong", this.labels.code);
     const output = this.copyField(pairing, this.labels.code, "");
     const hint = this.node(pairing, "small", this.labels.pairingHint);
+    const manual = this.node(pairing, "details");
+    this.node(manual, "summary", this.labels.setupManual);
+    const raw = this.copyField(manual, this.labels.powerCode, "");
+    this.node(manual, "small", this.labels.powerHint);
     const closePairing = () => {
       clearTimeout(this.codeTimer);
       this.pairing = null;
+      manual.open = false;
+      raw.input.value = "";
       output.input.value = "";
       pairing.hidden = true;
       pair.textContent = this.labels.pair;
-      powerPair.hidden = false;
+      if (administration) administration.hidden = false;
     };
     const startPairing = async physical => {
       const generation = this.generation;
       if (!pairing.hidden) {
-        await this.call("cancel_pairing", { code: output.input.value });
+        await this.call("cancel_pairing", { code: raw.input.value || output.input.value });
         if (generation === this.generation) closePairing();
         return;
       }
       const { code, pairing_id } = await this.call(physical ? "start_power" : "start");
       if (generation !== this.generation) return;
       if (pairing_id) this.pairing = { id: pairing_id, close: closePairing };
-      codeTitle.textContent = physical ? this.labels.powerCode : this.labels.sessionCode;
+      const setupOrigin = physical && globalThis.location?.protocol === "https:" ? globalThis.location.origin : "";
+      codeTitle.textContent = setupOrigin ? this.labels.setupData : physical ? this.labels.powerCode : this.labels.sessionCode;
       output.input.setAttribute("aria-label", codeTitle.textContent);
-      hint.textContent = physical ? this.labels.powerHint : this.labels.pairingHint;
-      powerPair.hidden = true;
-      output.input.value = code;
-      output.copy.textContent = this.labels.copy;
+      hint.textContent = setupOrigin ? this.labels.setupHint : physical ? this.labels.powerHint : this.labels.pairingHint;
+      if (administration) {
+        administration.open = false;
+        administration.hidden = true;
+      }
+      manual.hidden = !setupOrigin;
+      raw.input.value = setupOrigin ? code : "";
+      raw.copy.textContent = this.labels.copy;
+      output.input.value = setupOrigin ? `HA-POWER-1 ${setupOrigin} ${code}` : code;
+      output.copy.textContent = setupOrigin ? this.labels.setupCopy : this.labels.copy;
       pairing.hidden = false;
       pair.textContent = this.labels.cancelPair;
       clearTimeout(this.codeTimer);
       this.codeTimer = setTimeout(closePairing, 120000);
     };
     const pair = this.button(top, this.labels.pair, () => startPairing(false));
-    const powerPair = this.button(top, this.labels.pairPower, () => startPairing(true));
     pair.className = "primary";
+    const administration = this.ha.user.is_admin ? this.node(card, "details") : null;
+    if (administration) {
+      this.node(administration, "summary", this.labels.administration);
+      this.node(administration, "small", this.labels.powerAdmin);
+      this.button(administration, this.labels.pairPower, () => startPairing(true));
+    }
     this.message = this.node(card, "div");
     this.message.className = "note";
     this.message.setAttribute("role", "status");
@@ -498,7 +539,8 @@ class PrivatePcCard extends HTMLElement {
   updatePc(device, value) {
     const { status, controls, address, metrics } = this.fields.get(device);
     const state = value.power && !["unknown", "awake"].includes(value.power) ? value.power : value.activity;
-    status.textContent = this.labels.activity[state] || (value.available ? this.labels.connected : this.labels.offline);
+    status.textContent = this.labels.activity[state] || (value.available ? this.labels.connected :
+      value.physical ? this.labels.activity.offline : this.labels.offline);
     status.className = value.available ? "state live" : "state";
     if (address) {
       address.hidden = !value.ip;
@@ -641,13 +683,13 @@ class PrivatePcCard extends HTMLElement {
       show(this.expanded.has(device));
       summary.onclick = () => show(body.hidden);
     }
-    const address = value.grants || value.rights.includes("ip") ? this.node(body, "small") : null;
+    const address = !value.physical && (value.grants || value.rights.includes("ip")) ? this.node(body, "small") : null;
     const grid = this.node(body, "dl");
     const metrics = new Map();
     for (const key of ["power", "display", "disconnect_reason", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
       const entry = this.node(grid, "div");
-      if (["window", "media", "disconnect_reason"].includes(key)) entry.className = "wide";
+      if (value.physical || ["window", "media", "disconnect_reason"].includes(key)) entry.className = "wide";
       this.node(entry, "dt", this.label(key, value.rule_names));
       metrics.set(key, this.node(entry, "dd"));
     }
@@ -717,7 +759,7 @@ class PrivatePcCard extends HTMLElement {
         }
       });
     }
-    if (!value.physical) this.addGrants(settings, device, value, title);
+    this.addGrants(settings, device, value, title);
     const connection = this.node(settings, "details");
     this.node(connection, "summary", this.labels.more);
     this.node(connection, "small", this.labels.deviceId);
@@ -729,21 +771,22 @@ class PrivatePcCard extends HTMLElement {
 
   addGrants(settings, device, value, title) {
     const details = this.node(settings, "details");
-    this.node(details, "summary", this.labels.manage);
-    this.node(details, "small", this.labels.accessHint);
+    this.node(details, "summary", value.physical ? this.labels.powerAccess : this.labels.manage);
+    this.node(details, "small", value.physical ? this.labels.powerAccessHint : this.labels.accessHint);
     for (const [recipient, rights] of Object.entries(value.grants)) {
       const row = this.node(details, "div", recipient + " · " + rights.map(right => this.label(right, value.rule_names, true)).join(", "));
-      this.button(row, this.labels.revoke, () => this.call("grant", { device, recipient, rights: [] }));
+      this.button(row, value.physical ? this.labels.powerRevoke : this.labels.revoke,
+        () => this.call("grant", { device, recipient, rights: [] }));
     }
     const input = this.node(details, "input");
     input.placeholder = this.labels.recipient;
     input.setAttribute("aria-label", this.labels.recipient);
-    const chosen = this.permissions(details, value.rights, value.rule_names);
-    this.button(details, this.labels.replace, () => {
+    const chosen = value.physical ? () => value.rights : this.permissions(details, value.rights, value.rule_names);
+    this.button(details, value.physical ? this.labels.powerGrant : this.labels.replace, () => {
       const rights = chosen();
       const recipient = input.value.trim();
       if (rights.length && !confirm([title, recipient, rights.map(key => this.label(key, value.rule_names, true)).join(", "),
-          this.labels.confirmGrant].join("\n"))) return;
+          value.physical ? this.labels.powerConfirm : this.labels.confirmGrant].join("\n"))) return;
       return this.call("grant", { device, recipient, rights });
     });
   }

@@ -18,9 +18,11 @@ If the beta is unavailable, use the release archive instead. Extract it to an em
 
 ## Optional machine service (experimental)
 
-Install this branch before running the matching Windows installer. Select **Pair physical PC** in the card when the installer asks for a code. It is single-use and expires after two minutes. Personal session codes and credentials cannot be used by the machine service or vice versa.
+Install this branch before running the matching Windows installer. A Home Assistant administrator authorizes a new machine once under **Private PCs → Administration → Pair physical PC**. Over HTTPS, choose **Copy for Windows Setup** and paste into the first field of the Windows dialog. Check the address before confirming. For older installers or a dashboard opened over HTTP, enter the physical PC code and HTTPS address separately. The single-use code expires after two minutes. The machine works before Windows sign-in and requires no personal pairing. Existing machine credentials remain valid.
 
-The physical PC has its own owner-only entry. It accepts only power reports and has no remote controls, session metadata or user grants. The owner may explicitly publish power, disconnect reason and the chosen alias to a separate automation sensor. No user sessions are correlated by IP. A missing heartbeat expires after eight seconds. Shutdown and restart labels describe requests observed before loss of contact. Unpairing revokes this credential on the next report and leaves personal pairings intact.
+The physical PC appears automatically on the owner's full and compact cards. Under the gear → **Share basic status**, the owner can grant or revoke read access per Home Assistant user ID. Recipients see the alias, connection status, power and disconnect reason on their own cards. They receive no controls, personal session data or management permissions. Other administrators receive no implicit access. Pre-existing devices stay private until shared.
+
+The owner may separately publish power, disconnect reason and the chosen alias to an automation sensor. No user sessions are correlated by IP. A missing heartbeat expires after eight seconds. Shutdown and restart labels describe requests observed before loss of contact. Offline status alone cannot confirm a power-off. Unpairing revokes the machine credential on the next report and leaves personal pairings intact.
 
 ## Dashboard views
 

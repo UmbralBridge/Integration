@@ -318,12 +318,125 @@ test("picker provides a localized description", () => {
   assert.match(entry.description, /Pair your Windows PCs/);
 });
 
+const admin = { ...owner, user: { id: "owner", is_admin: true } };
+
+test("a shared physical PC appears automatically without setup, controls or settings", async () => {
+  const card = new Card();
+  let visible = true;
+  const pc = { physical: true, rights: ["power", "disconnect_reason", "name"], available: true,
+    power: "awake", name: "Estudio" };
+  try {
+    card.hass = { ...owner, language: "es", callWS: async ({op}) =>
+      op === "list" ? (visible ? ["machine"] : []) : pc };
+    await flush();
+    assert.match(card.text(), /Estudio/);
+    assert.match(card.text(), /Vincular mi sesión/);
+    assert.doesNotMatch(card.text(), /Administración|Vincular equipo físico|Compartir estado básico/);
+    const item = card.fields.get("machine");
+    assert.equal(item.gear, undefined);
+    assert.equal(item.controls.children.length, 0);
+    assert.equal(item.status.textContent, "Conectado");
+    Object.assign(pc, { available: false, power: "unknown", disconnect_reason: "shutdown" });
+    await card.refresh();
+    assert.equal(item.status.textContent, "Sin conexión");
+    assert.equal(item.metrics.get("disconnect_reason").textContent, "Apagado solicitado");
+    visible = false;
+    await card.refresh();
+    assert.equal(card.fields.size, 0);
+    assert.doesNotMatch(card.text(), /Estudio|Apagado solicitado/);
+  } finally { card.reset(); }
+});
+
+test("the owner grants and revokes basic access without changing automation or session permissions", async () => {
+  const card = new Card();
+  const changes = [];
+  const pc = { physical: true, rights: ["power", "disconnect_reason", "name"], available: true,
+    power: "awake", name: "Estudio", grants: {}, automation: [] };
+  try {
+    card.hass = { ...admin, language: "es", callWS: async msg => {
+      if (msg.op === "list") return ["machine"];
+      if (msg.op === "read") return pc;
+      changes.push(msg);
+      pc.grants = msg.rights.length ? { guest: msg.rights } : {};
+    }};
+    await flush();
+    const find = text => card.fields.get("machine").settings.all().find(n => n.textContent === text);
+    const share = find("Dar acceso de lectura");
+    share.parentElement.all().find(el => el.placeholder === "ID del usuario destinatario").value = "guest";
+    globalThis.confirm = () => false;
+    await share.onclick();
+    assert.equal(changes.length, 0);
+    globalThis.confirm = () => true;
+    await share.onclick();
+    const base = { type: "hass_agent/private", op: "grant", device: "machine", recipient: "guest" };
+    assert.deepEqual(changes, [{ ...base, rights: ["power", "disconnect_reason", "name"] }]);
+    await find("Revocar acceso de lectura").onclick();
+    assert.deepEqual(changes[1], { ...base, rights: [] });
+    assert.equal(find("Revocar acceso de lectura"), undefined);
+  } finally {
+    delete globalThis.confirm;
+    card.reset();
+  }
+});
+
+test("setup copies only the HTTPS origin and physical code, then goes back to session-only copy", async () => {
+  const card = new Card();
+  const saved = ["navigator", "location"].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const copies = [];
+  const cancelled = [];
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
+    clipboard: { writeText: async v => copies.push(v) }
+  } });
+  Object.defineProperty(globalThis, "location", { configurable: true,
+    value: new URL("https://ha.example:8123/dashboard?a=secret#private") });
+  try {
+    card.hass = { ...admin, language: "es", callWS: async ({op, code}) => {
+      if (op === "cancel_pairing") cancelled.push(code);
+      return op === "list" ? [] : { code: op === "start_power" ? "physical" : "personal" };
+    }};
+    await flush();
+    const find = label => card.shadowRoot.all().find(n => n.textContent === label);
+    const menu = find("Administración").parentElement;
+    assert.equal(find("Vincular equipo físico").parentElement, menu);
+    await find("Vincular equipo físico").onclick();
+    const copy = find("Copiar para el instalador");
+    await copy.onclick();
+    globalThis.navigator.clipboard = undefined;
+    await copy.onclick();
+    const selected = card.shadowRoot.all().find(n => n.selected);
+    assert.equal(selected.value, "HA-POWER-1 https://ha.example:8123 physical");
+    globalThis.navigator.clipboard = { writeText: async v => copies.push(v) };
+    await find("Cancelar vinculación").onclick();
+    assert.equal(selected.value, "");
+    assert.deepEqual(cancelled, ["physical"]);
+    assert.ok(!card.shadowRoot.all().some(n => n.value === "physical"));
+    await find("Vincular mi sesión").onclick();
+    await copy.onclick();
+    assert.deepEqual(copies, ["HA-POWER-1 https://ha.example:8123 physical", "personal"]);
+    await find("Cancelar vinculación").onclick();
+    globalThis.location.protocol = "http:";
+    await find("Vincular equipo físico").onclick();
+    await copy.onclick();
+    assert.equal(copies.at(-1), "physical");
+    card.hass = { ...card.ha, user: {id: "owner", is_admin: false} };
+    await flush();
+    assert.equal(find("Administración"), undefined);
+    assert.equal(find("Vincular equipo físico"), undefined);
+  } finally {
+    card.reset();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test("physical pairing uses the setup channel and keeps personal controls out of the PC", async () => {
   const card = new Card();
   const pc = { physical: true, rights: ["power", "disconnect_reason", "name"], available: true,
     power: "awake", grants: {}, automation: [] };
   try {
-    card.hass = { ...owner, language: "es", callWS: async ({op}) => {
+    card.hass = { ...admin, language: "es", callWS: async ({op}) => {
       if (op === "start_power") return {code: "machine-test"};
       return op === "list" ? ["physical"] : pc;
     }};
@@ -336,6 +449,7 @@ test("physical pairing uses the setup channel and keeps personal controls out of
     const item = card.fields.get("physical");
     assert.equal(item.controls.children.length, 0);
     assert.deepEqual([...item.metrics.keys()], ["power", "disconnect_reason"]);
+    assert.match(item.settings.text(), /Compartir estado básico/);
     assert.doesNotMatch(item.settings.text(), /Reproducir|Bloquear|Título de la ventana/);
   } finally { card.reset(); }
 });
@@ -346,7 +460,7 @@ for (const [op, label] of [["start", "Vincular mi sesión"], ["start_power", "Vi
     let pending = true;
     const requests = [];
     try {
-      card.hass = { ...owner, language: "es", callWS: async msg => {
+      card.hass = { ...admin, language: "es", callWS: async msg => {
         requests.push(msg);
         if (msg.op === op) return { code: "secret-code", pairing_id: "reference" };
         if (msg.op === "list" && msg.pairing_id === "reference") {
@@ -365,7 +479,8 @@ for (const [op, label] of [["start", "Vincular mi sesión"], ["start_power", "Vi
       await card.refresh();
       assert.equal(input.value, "");
       assert.ok(input.parentElement.parentElement.hidden);
-      assert.equal(power.hidden, false);
+      assert.equal(power.parentElement.hidden, false);
+      assert.equal(power.parentElement.open, false);
       assert.ok(nodes.some(n => n.textContent === "Vincular mi sesión"));
       assert.ok(!nodes.some(n => n.textContent === "Cancelar vinculación"));
       assert.ok(requests.every(msg => !msg.code && msg.op !== "cancel_pairing"));

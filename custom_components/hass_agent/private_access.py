@@ -35,6 +35,8 @@ class MediaUnavailable(PermissionError):
 
 def automation_rights(pc):
     """Preserve the original opt-in without expanding it."""
+    if pc.get("physical"):
+        return [key for key in pc.get("automation", ()) if key in POWER_RIGHTS]
     return pc.get("automation", list(COARSE) if pc.get("shared") else [])
 
 
@@ -174,14 +176,20 @@ class PrivateAccess:
         if not pc or not user or user == pc["agent"]:
             return ()
         if pc.get("physical"):
-            return POWER_RIGHTS if user == pc["owner"] else ()
+            # One read-only permission for the whole machine. Never inherit
+            # session permissions, even when loading an older storage record.
+            if user == pc["owner"] or set(pc["grants"].get(user, ())) == set(POWER_RIGHTS):
+                return POWER_RIGHTS
+            return ()
         if user == pc["owner"]:
             return RIGHTS
         return tuple(pc["grants"].get(user, ()))
 
     def grant(self, user, device, recipient, rights):
         pc = self.devices.get(device)
-        if not pc or pc.get("physical") or user != pc["owner"] or not recipient or recipient in (user, pc["agent"]):
+        if not pc or user != pc["owner"] or not recipient or recipient in (user, pc["agent"]):
+            raise PermissionError
+        if pc.get("physical") and rights and set(rights) != set(POWER_RIGHTS):
             raise PermissionError
         if not set(rights).issubset(RIGHTS):
             raise PermissionError
@@ -304,7 +312,8 @@ async def open_device(hass, access, store, hello):
         staged.codes = access.codes
         staged.pair(None, device, hello["code"], physical=physical)
         pc = staged.devices[device]
-        if not await active_user(hass, pc["owner"]):
+        owner = await active_user(hass, pc["owner"])
+        if not owner or (physical and not owner.is_admin):
             raise PermissionError
         pc["credential_hash"] = digest
         await store.async_save(staged.devices)
@@ -421,6 +430,8 @@ async def handle_private(hass, access, store, user, msg):
         raise PermissionError
     op = msg["op"]
     if op in ("start", "start_power"):
+        if op == "start_power" and not account.is_admin:
+            raise PermissionError
         code = access.start(user, physical=op == "start_power")
         return {"code": code, "pairing_id": access.codes[code].reference}
     if op == "cancel_pairing":
@@ -428,18 +439,25 @@ async def handle_private(hass, access, store, user, msg):
         if code in access.codes and access.codes[code].owner == user:
             access.codes.pop(code)
         return {}
-    if op == "choices":
-        # The dashboard editor needs labels, never titles or sensor values.
-        choices = []
+    if op in ("choices", "list"):
+        # Omit inactive owners before the card starts fetching individual rows.
+        devices = []
+        active = {user: True}
         for key, pc in access.devices.items():
             rights = access.rights(user, key)
-            if rights and await active_user(hass, pc["owner"]):
-                choices.append({"device": key, "name": pc.get("name", "") if "name" in rights else "",
+            if not rights:
+                continue
+            owner = pc["owner"]
+            if owner not in active:
+                active[owner] = bool(await active_user(hass, owner))
+            if not active[owner]:
+                continue
+            if op == "choices":
+                devices.append({"device": key, "name": pc.get("name", "") if "name" in rights else "",
                                 **({"physical": True} if pc.get("physical") else {})})
-        return choices
-    if op == "list":
-        devices = [key for key in access.devices if access.rights(user, key)]
-        if "pairing_id" not in msg:
+            else:
+                devices.append(key)
+        if op == "choices" or "pairing_id" not in msg:
             return devices
         pending = any(item.owner == user and item.reference == msg["pairing_id"] and item.expires > monotonic()
                       for item in access.codes.values())
@@ -449,7 +467,7 @@ async def handle_private(hass, access, store, user, msg):
     if op != "pair" and device not in access.devices:
         raise PermissionError
     if access.devices.get(device, {}).get("physical"):
-        if op not in ("rename", "read", "automation", "forget"):
+        if op not in ("rename", "read", "automation", "grant", "forget"):
             raise PermissionError
         if op == "automation" and not set(msg["rights"]).issubset(POWER_RIGHTS):
             raise PermissionError

@@ -85,7 +85,77 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(PermissionError):
                 await self.call("agent", "report", unlocked=True, **bad)
 
+    async def test_only_admin_can_start_and_finish_new_machine_pairing(self):
+        with self.assertRaises(PermissionError):
+            await self.call("guest", "start_power")
+        code = (await self.call("admin", "start_power"))["code"]
+        self.users["admin"].is_admin = False
+        with self.assertRaises(PermissionError):
+            await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=code))
+        self.assertEqual(await self.call("admin", "list"), [])
+        self.assertIn("code", await self.call("guest", "start"))
+
+    async def test_machine_visibility_is_automatic_scoped_and_revocable(self):
+        code = (await self.call("admin", "start_power"))["code"]
+        session, _ = await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=code))
+        machine = session[0]
+        await private.power_report(self.hass, self.access, session, "awake")
+        await self.call("admin", "rename", machine, name="Studio")
+        self.assertEqual(await self.call("admin", "list"), [machine])
+        self.assertEqual(await self.call("owner", "list"), ["desktop"])
+        self.assertEqual(await self.call("guest", "list"), [])
+        with self.assertRaises(PermissionError):
+            await self.call("guest", "read", machine)
+        rights = list(private.POWER_RIGHTS)
+        for extra in set(private.RIGHTS) - set(rights):
+            with self.assertRaises(PermissionError):
+                await self.call("admin", "grant", machine, recipient="owner", rights=rights + [extra])
+        await self.call("admin", "grant", machine, recipient="owner", rights=rights)
+        self.assertEqual(await self.call("owner", "list"), ["desktop", machine])
+        self.assertIn({"device": machine, "name": "Studio", "physical": True}, await self.call("owner", "choices"))
+        self.assertEqual(await self.call("owner", "read", machine), dict(
+            physical=True, available=True, power="awake", name="Studio", rights=rights))
+        self.assertEqual((await self.call("admin", "read", machine))["automation"], [])
+        with self.assertRaises(PermissionError):
+            await self.call("admin", "read", "desktop")
+        for op in ("grant", "forget", "rename", "automation", "request", "report"):
+            with self.assertRaises(PermissionError):
+                await self.call("owner", op, machine, recipient="guest", rights=rights, name="X", action="lock")
+        self.access.drop_activity(machine, "shutdown")
+        view = await self.call("owner", "read", machine)
+        self.assertEqual(view["disconnect_reason"], "shutdown")
+        self.assertFalse(view["available"])
+        self.assertEqual(view["power"], "unknown")
+        self.users["admin"].is_active = False
+        self.assertEqual(await self.call("owner", "list"), ["desktop"])
+        self.users["admin"].is_active = True
+        await self.call("admin", "grant", machine, recipient="owner", rights=[])
+        self.assertEqual(await self.call("owner", "list"), ["desktop"])
+        with self.assertRaises(PermissionError):
+            await self.call("owner", "read", machine)
+        self.assertEqual((await self.call("owner", "read"))["window"], "Document")
+
+    async def test_existing_machine_resumes_without_personal_session_and_preserves_only_its_grants(self):
+        code = (await self.call("admin", "start_power"))["code"]
+        session, reply = await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=code))
+        machine = session[0]
+        await self.call("admin", "grant", machine, recipient="guest", rights=list(private.POWER_RIGHTS))
+        await self.call("owner", "forget")
+        self.access.set_enabled(False)
+        self.access = private.PrivateAccess(deepcopy(self.store.async_save.await_args.args[0]))
+        self.addCleanup(self.access.set_enabled, False)
+        self.users["admin"].is_admin = False
+        resumed, _ = await private.open_device(self.hass, self.access, self.store,
+                                               dict(type="resume_power", credential=reply["credential"]))
+        await private.power_report(self.hass, self.access, resumed, "awake")
+        self.assertEqual(await self.call("guest", "list"), [machine])
+        self.assertTrue((await self.call("guest", "read", machine))["available"])
+        self.assertEqual(await self.call("owner", "list"), [])
+        await self.call("admin", "grant", machine, recipient="guest", rights=[])
+        self.assertEqual(await self.call("guest", "list"), [])
+
     async def test_only_the_matching_pairing_closes_on_refresh(self):
+        self.users["owner"].is_admin = True
         personal = await self.call("owner", "start")
         power = await self.call("owner", "start_power")
 
