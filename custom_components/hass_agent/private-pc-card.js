@@ -9,7 +9,9 @@ const privatePcLabels = {
     commands: "Controls", accessHint: "Choose what this user can see and control.",
     rulesHint: "Configure each rule in Windows under Privacy and local rules. Disabled rules have no result. The card shows the optional name. Automations only receive yes or no.",
     infoHint: "These permissions apply to the shared sensor and automation commands. They do not change this card. Other users may see published data in Home Assistant history.",
-    pairingHint: "Use this code on your own PC within two minutes.",
+    sessionCode: "Personal session code",
+    powerCode: "Physical PC code",
+    pairingHint: "Use this code in the Companion app within two minutes. For Windows Setup, cancel and choose “Pair physical PC”.",
     result: "Result of rule",
     error: "Request denied or unavailable.",
     command_pending: "Waiting for the PC to collect the previous command.",
@@ -68,7 +70,9 @@ const privatePcLabels = {
     commands: "Controles", accessHint: "Elige qué puede ver y controlar esta persona.",
     rulesHint: "Configura cada regla en «Privacidad y reglas locales» de Windows. Las reglas desactivadas no generan resultados. La tarjeta muestra el nombre opcional. Las automatizaciones solo reciben un sí o un no.",
     infoHint: "Estos permisos afectan al sensor compartido y a los comandos de automatización. La tarjeta privada sigue igual. Otros usuarios podrían ver los datos publicados en el historial.",
-    pairingHint: "Usa este código en tu PC antes de que pasen dos minutos.",
+    sessionCode: "Código de sesión personal",
+    powerCode: "Código del equipo físico",
+    pairingHint: "Usa este código en la aplicación Companion antes de dos minutos. Para el instalador de Windows, cancela y elige «Vincular equipo físico».",
     result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
     command_pending: "El PC aún no ha recibido la orden anterior.",
@@ -328,6 +332,7 @@ class PrivatePcCard extends HTMLElement {
     this.busy = false;
     clearTimeout(this.expiry);
     clearTimeout(this.codeTimer);
+    this.pairing = null;
     this.shadowRoot?.replaceChildren();
     this.fields?.clear();
     this.expanded.clear();
@@ -403,11 +408,12 @@ class PrivatePcCard extends HTMLElement {
     const pairing = this.node(card, "div");
     pairing.className = "pairing";
     pairing.hidden = true;
-    this.node(pairing, "strong", this.labels.code);
+    const codeTitle = this.node(pairing, "strong", this.labels.code);
     const output = this.copyField(pairing, this.labels.code, "");
     const hint = this.node(pairing, "small", this.labels.pairingHint);
     const closePairing = () => {
       clearTimeout(this.codeTimer);
+      this.pairing = null;
       output.input.value = "";
       pairing.hidden = true;
       pair.textContent = this.labels.pair;
@@ -420,8 +426,11 @@ class PrivatePcCard extends HTMLElement {
         if (generation === this.generation) closePairing();
         return;
       }
-      const { code } = await this.call(physical ? "start_power" : "start");
+      const { code, pairing_id } = await this.call(physical ? "start_power" : "start");
       if (generation !== this.generation) return;
+      if (pairing_id) this.pairing = { id: pairing_id, close: closePairing };
+      codeTitle.textContent = physical ? this.labels.powerCode : this.labels.sessionCode;
+      output.input.setAttribute("aria-label", codeTitle.textContent);
       hint.textContent = physical ? this.labels.powerHint : this.labels.pairingHint;
       powerPair.hidden = true;
       output.input.value = code;
@@ -535,8 +544,11 @@ class PrivatePcCard extends HTMLElement {
     this.busy = true;
     if (!this.content) this.build();
     try {
-      const ids = await this.call("list");
+      const pairing = this.pairing;
+      const listing = await this.call("list", pairing ? { pairing_id: pairing.id } : {});
       if (generation !== this.generation) return;
+      if (pairing && this.pairing === pairing && listing.pairing_pending === false) pairing.close();
+      const ids = Array.isArray(listing) ? listing : listing.devices;
       const selected = this.mode === "individual" ? ids.filter(id => id === this.device) : ids;
       const rows = await Promise.all(selected.map(async device => [device, await this.call("read", { device })]));
       if (generation !== this.generation) return;

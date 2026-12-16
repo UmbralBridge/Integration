@@ -183,6 +183,7 @@ async def async_set_enabled(hass, enabled):
         vol.Required("op"): vol.In(("start", "start_power", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation")),
         vol.Optional("device"): IDENTIFIER,
         vol.Optional("code"): IDENTIFIER,
+        vol.Optional("pairing_id"): IDENTIFIER,
         vol.Optional("recipient"): IDENTIFIER,
         vol.Optional("rights"): [vol.In(RIGHTS)],
         vol.Optional("action"): vol.In(COMMANDS),

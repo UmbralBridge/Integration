@@ -85,6 +85,27 @@ class PrivateAccessTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(PermissionError):
                 await self.call("agent", "report", unlocked=True, **bad)
 
+    async def test_only_the_matching_pairing_closes_on_refresh(self):
+        personal = await self.call("owner", "start")
+        power = await self.call("owner", "start_power")
+
+        async def pending(pairing, user="owner"):
+            result = await self.call(user, "list", pairing_id=pairing["pairing_id"])
+            self.assertNotIn(pairing["code"], str(result))
+            return result["pairing_pending"]
+
+        self.assertTrue(await pending(personal))
+        self.assertTrue(await pending(power))
+        self.assertFalse(await pending(power, "guest"))
+        with self.assertRaises(PermissionError):
+            await self.call("agent", "pair", device="second", code=personal["pairing_id"])
+        await private.open_device(self.hass, self.access, self.store, dict(type="pair_power", code=power["code"]))
+        self.assertFalse(await pending(power))
+        self.assertTrue(await pending(personal))
+        await private.open_device(self.hass, self.access, self.store, dict(type="pair", code=personal["code"]))
+        self.assertFalse(await pending(personal))
+        self.assertEqual(len(await self.call("owner", "list")), 3)
+
     async def test_cancel_only_revokes_the_current_users_matching_code(self):
         old = (await self.call("owner", "start"))["code"]
         code = (await self.call("owner", "start"))["code"]

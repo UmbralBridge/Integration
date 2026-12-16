@@ -331,6 +331,7 @@ test("physical pairing uses the setup channel and keeps personal controls out of
     const nodes = card.shadowRoot.all();
     await nodes.find(n => n.textContent === "Vincular equipo físico").onclick();
     assert.ok(nodes.some(n => n.value === "machine-test"));
+    assert.ok(nodes.some(n => n.textContent === "Código del equipo físico"));
     assert.match(card.shadowRoot.text(), /instalador de Windows/);
     const item = card.fields.get("physical");
     assert.equal(item.controls.children.length, 0);
@@ -338,6 +339,40 @@ test("physical pairing uses the setup channel and keeps personal controls out of
     assert.doesNotMatch(item.settings.text(), /Reproducir|Bloquear|Título de la ventana/);
   } finally { card.reset(); }
 });
+
+for (const [op, label] of [["start", "Vincular mi sesión"], ["start_power", "Vincular equipo físico"]]) {
+  test(label + " clears the consumed code and restores both buttons on refresh", async () => {
+    const card = new Card();
+    let pending = true;
+    const requests = [];
+    try {
+      card.hass = { ...owner, language: "es", callWS: async msg => {
+        requests.push(msg);
+        if (msg.op === op) return { code: "secret-code", pairing_id: "reference" };
+        if (msg.op === "list" && msg.pairing_id === "reference") {
+          return { devices: [], pairing_pending: pending };
+        }
+        return [];
+      }};
+      await flush();
+      const nodes = card.shadowRoot.all();
+      const power = nodes.find(n => n.textContent === "Vincular equipo físico");
+      await nodes.find(n => n.textContent === label).onclick();
+      const input = nodes.find(n => n.value === "secret-code");
+      assert.ok(nodes.some(n => n.textContent === "Cancelar vinculación"));
+      assert.equal(input.parentElement.parentElement.hidden, false);
+      pending = false;
+      await card.refresh();
+      assert.equal(input.value, "");
+      assert.ok(input.parentElement.parentElement.hidden);
+      assert.equal(power.hidden, false);
+      assert.ok(nodes.some(n => n.textContent === "Vincular mi sesión"));
+      assert.ok(!nodes.some(n => n.textContent === "Cancelar vinculación"));
+      assert.ok(requests.every(msg => !msg.code && msg.op !== "cancel_pairing"));
+      assert.equal(requests.filter(msg => msg.pairing_id === "reference").length, 2);
+    } finally { card.reset(); }
+  });
+}
 
 test("one-time code is selectable and can be copied without repeating pairing", async () => {
   const card = new Card();
@@ -358,6 +393,8 @@ test("one-time code is selectable and can be copied without repeating pairing", 
     const nodes = card.shadowRoot.all();
     await nodes.find(n => n.textContent === "Vincular mi sesión").onclick();
     const input = nodes.find(n => n.value === "abc123");
+    assert.ok(nodes.some(n => n.textContent === "Código de sesión personal"));
+    assert.match(card.shadowRoot.text(), /aplicación Companion/);
     assert.ok(input.readOnly);
     const copy = input.parentElement.children[1];
     await copy.onclick();

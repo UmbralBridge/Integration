@@ -5,6 +5,7 @@ import secrets
 from copy import deepcopy
 from hashlib import sha256
 from time import monotonic
+from typing import NamedTuple
 
 COMMANDS = ("play_pause", "lock")
 COARSE = ("activity", "power", "display")
@@ -59,6 +60,15 @@ def sensor_values(values):
     if power == "awake" and activity != "unknown":
         in_use = activity not in ("idle", "locked")
     return state, {"in_use": in_use, "power_state": power, "monitor_power_state": display}
+
+
+class Pairing(NamedTuple):
+    owner: str
+    expires: float
+    physical: bool
+    # A separate, non-authorizing reference lets the card check for consumption
+    # without sending the one-time code on dashboard refreshes.
+    reference: str
 
 
 class PrivateAccess:
@@ -144,17 +154,18 @@ class PrivateAccess:
     def start(self, user, *, physical=False):
         now = monotonic()
         self.codes = {k: v for k, v in self.codes.items()
-                      if v[1] > now and (v[0] != user or v[2] != physical)}
+                      if v.expires > now and (v.owner != user or v.physical != physical)}
         code = secrets.token_hex(16)
-        self.codes[code] = (user, now + 120, physical)
+        self.codes[code] = Pairing(user, now + 120, physical, secrets.token_hex(16))
         return code
 
     def pair(self, agent, device, code, *, physical=False):
-        owner, expiry, purpose = self.codes.get(code, (None, 0, None))
-        if not owner or purpose != physical or owner == agent or expiry <= monotonic() or device in self.devices:
+        pending = self.codes.get(code)
+        if (not pending or not pending.owner or pending.physical != physical or pending.owner == agent
+                or pending.expires <= monotonic() or device in self.devices):
             raise PermissionError
         del self.codes[code]
-        self.devices[device] = {"owner": owner, "agent": agent, "grants": {}}
+        self.devices[device] = {"owner": pending.owner, "agent": agent, "grants": {}}
         if physical:
             self.devices[device]["physical"] = True
 
@@ -410,10 +421,11 @@ async def handle_private(hass, access, store, user, msg):
         raise PermissionError
     op = msg["op"]
     if op in ("start", "start_power"):
-        return {"code": access.start(user, physical=op == "start_power")}
+        code = access.start(user, physical=op == "start_power")
+        return {"code": code, "pairing_id": access.codes[code].reference}
     if op == "cancel_pairing":
         code = msg["code"]
-        if access.codes.get(code, (None,))[0] == user:
+        if code in access.codes and access.codes[code].owner == user:
             access.codes.pop(code)
         return {}
     if op == "choices":
@@ -426,7 +438,12 @@ async def handle_private(hass, access, store, user, msg):
                                 **({"physical": True} if pc.get("physical") else {})})
         return choices
     if op == "list":
-        return [key for key in access.devices if access.rights(user, key)]
+        devices = [key for key in access.devices if access.rights(user, key)]
+        if "pairing_id" not in msg:
+            return devices
+        pending = any(item.owner == user and item.reference == msg["pairing_id"] and item.expires > monotonic()
+                      for item in access.codes.values())
+        return {"devices": devices, "pairing_pending": pending}
 
     device = msg["device"]
     if op != "pair" and device not in access.devices:
