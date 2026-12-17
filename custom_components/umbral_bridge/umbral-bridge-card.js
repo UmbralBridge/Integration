@@ -322,7 +322,7 @@ class PrivatePcEditor extends HTMLElement {
     const pc = field(this.labels.choose);
     pc.disabled = true;
     try {
-      const entries = await this.ha.callWS({ type: "hass_agent/private", op: "choices" });
+      const entries = await this.ha.callWS({ type: "umbral_bridge/private", op: "choices" });
       if (generation !== this.generation) return;
       const names = pcNames(entries, this.labels);
       addOption(pc, "", this.config.device ? this.labels.unavailable : this.labels.choose);
@@ -341,7 +341,7 @@ class PrivatePcCard extends HTMLElement {
   filter = "";
   expanded = new Set();
 
-  static getConfigElement() { return document.createElement("private-pc-editor"); }
+  static getConfigElement() { return document.createElement("umbral-bridge-editor"); }
   static getStubConfig() { return { mode: "compact" }; }
 
   setConfig(config) {
@@ -400,7 +400,7 @@ class PrivatePcCard extends HTMLElement {
   }
 
   call(op, data = {}) {
-    return this.ha.callWS({ type: "hass_agent/private", op, ...data });
+    return this.ha.callWS({ type: "umbral_bridge/private", op, ...data });
   }
 
   node(parent, tag, text = "") {
@@ -904,14 +904,14 @@ function pickerLabels() {
   return /^es(?:[-_]|$)/i.test(locale) ? privatePcLabels.es : privatePcLabels.en;
 }
 
-if (!customElements.get("private-pc-editor")) customElements.define("private-pc-editor", PrivatePcEditor);
+if (!customElements.get("umbral-bridge-editor")) customElements.define("umbral-bridge-editor", PrivatePcEditor);
 
-if (!customElements.get("private-pc-card")) {
-  customElements.define("private-pc-card", PrivatePcCard);
+if (!customElements.get("umbral-bridge-card")) {
+  customElements.define("umbral-bridge-card", PrivatePcCard);
   globalThis.customCards ??= [];
   globalThis.customCards.push({
-    type: "private-pc-card",
-    get name() { return "HASS.Agent · " + pickerLabels().title; },
+    type: "umbral-bridge-card",
+    get name() { return "UmbralBridge · " + pickerLabels().title; },
     get description() { return pickerLabels().description; },
     preview: false,
   });

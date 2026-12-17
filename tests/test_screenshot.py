@@ -19,8 +19,8 @@ from pytest_homeassistant.common import (
     async_fire_mqtt_message,
 )
 
-from custom_components.hass_agent import handle_apis_changed
-from custom_components.hass_agent.const import (
+from custom_components.umbral_bridge import handle_apis_changed
+from custom_components.umbral_bridge.const import (
     CONF_HA_API,
     CONF_USER_ID,
     DOMAIN,
@@ -29,8 +29,8 @@ from custom_components.hass_agent.const import (
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 OTHER = "ffffffffffffffffffffffffffffffff"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.14.0"}
-TOPIC = f"hass.agent/screenshot/{SERIAL}/image"
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.14.0"}
+TOPIC = f"umbral.bridge/screenshot/{SERIAL}/image"
 
 # A real JPEG, 16 by 16 pixels, as the Windows encoder the client uses writes it.
 JPEG = base64.b64decode(
@@ -215,7 +215,7 @@ async def _user_client(hass, hass_ws_client, name: str):
 
 
 async def _send(client, serial: str, image: str) -> dict:
-    await client.send_json_auto_id({"type": "hass_agent/screenshot", "serial_number": serial, "image": image})
+    await client.send_json_auto_id({"type": "umbral_bridge/screenshot", "serial_number": serial, "image": image})
     return await client.receive_json()
 
 

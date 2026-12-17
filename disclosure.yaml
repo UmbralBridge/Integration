@@ -1,4 +1,4 @@
-# What the HASS.Agent .NET10 integration connects to and handles, in the disclosure.yaml
+# What the UmbralBridge integration connects to and handles, in the disclosure.yaml
 # format (version 1) that Barkley reads: https://ha-barkley.github.io/disclosure/
 # The Windows app is a separate program; this file is about the integration only.
 version: 1
@@ -40,7 +40,7 @@ connections:
 
 links:
   - host: hass-agent.com
-    purpose: The documentation, and the guide for moving from the original HASS.Agent.
+    purpose: The documentation, and the guide for moving from the original UmbralBridge.
   - host: github.com
     purpose: >-
       The issue trackers, the Windows app's releases page, and the release notes
@@ -63,7 +63,7 @@ login_tokens:
       A PC on the HA API can swap the token it was set up with, often an
       administrator's, for one of its own user that is not an administrator.
     note: >-
-      Made by the hass_agent/provision WebSocket command, which only a caller with an
+      Made by the umbral_bridge/provision WebSocket command, which only a caller with an
       administrator's token can run. The Windows app asks its user before sending it;
       the integration cannot check that. The token goes back to that caller only.
       Asking again removes the user's earlier long-lived tokens.

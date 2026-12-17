@@ -91,7 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class HassAgentMediaPlayerDevice(MediaPlayerEntity):
-    """HASS.Agent MediaPlayer Device"""
+    """UmbralBridge MediaPlayer Device"""
 
     @callback
     def update_thumbnail(self, message: ReceiveMessage) -> None:
@@ -258,12 +258,12 @@ class HassAgentMediaPlayerDevice(MediaPlayerEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-state": {
-                        "topic": f"hass.agent/media_player/{self._topic_id}/state",
+                        "topic": f"umbral.bridge/media_player/{self._topic_id}/state",
                         "msg_callback": self.updated,
                         "qos": 0,
                     },
                     f"{self._attr_unique_id}-thumbnail": {
-                        "topic": f"hass.agent/media_player/{self._topic_id}/thumbnail",
+                        "topic": f"umbral.bridge/media_player/{self._topic_id}/thumbnail",
                         "msg_callback": self.update_thumbnail,
                         "qos": 0,
                         "encoding": None,
@@ -277,7 +277,7 @@ class HassAgentMediaPlayerDevice(MediaPlayerEntity):
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_media_state_{self._entry_id}",
+                f"umbral_bridge_media_state_{self._entry_id}",
                 self._handle_ws_media_state,
             )
         )
@@ -332,7 +332,7 @@ class HassAgentMediaPlayerDevice(MediaPlayerEntity):
             model=device.model,
             sw_version=device.sw_version,
         )
-        self._command_topic = f"hass.agent/media_player/{unique_id}/cmd"
+        self._command_topic = f"umbral.bridge/media_player/{unique_id}/cmd"
         self._attr_unique_id = f"media_player_{unique_id}"
         self._attr_should_poll = False
         self._attr_media_image_hash = None
@@ -366,7 +366,7 @@ class HassAgentMediaPlayerDevice(MediaPlayerEntity):
                 retain=False,
             )
         # Also fire on the event bus for WebSocket transport.
-        self.hass.bus.async_fire("hass_agent_command", {
+        self.hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": self._serial_number,
             "command_type": "media_command",
             "payload": payload,

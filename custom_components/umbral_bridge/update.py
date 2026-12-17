@@ -1,10 +1,10 @@
-"""Update platform for HASS.Agent devices.
+"""Update platform for UmbralBridge devices.
 
 One update entity per PC, on both transports. It used to exist only on the HA
 API transport, where there is no broker for Home Assistant's own MQTT discovery
 to build it from; on MQTT the discovered entity did the job. A PC that switched
 transports ended up with both, one of them always unavailable. The integration
-now announces on MQTT (hass.agent/integration/{id}, retained) that it builds
+now announces on MQTT (umbral.bridge/integration/{id}, retained) that it builds
 the entity itself, and an agent 10.7.3 or newer clears its discovery config in
 return. With an older agent the discovered entity is still there, and this
 platform stays out of its way (see __init__).
@@ -46,8 +46,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
 class IntegrationRelease(UpdateEntity):
     """Notify only. The installation is managed separately by HACS or the user."""
 
-    _attr_name = "HASS.Agent .NET10 Integration (genio720)"
-    _attr_unique_id = "genio720_hass_agent_integration_release"
+    _attr_name = "UmbralBridge Integration"
+    _attr_unique_id = "umbral_bridge_integration_release"
     _attr_release_url = INTEGRATION_PAGE
     _attr_should_poll = True
     _attr_supported_features = UpdateEntityFeature(0)
@@ -84,7 +84,7 @@ async def async_setup_entry(
 
 
 class HassAgentUpdate(HassAgentAvailableEntity, UpdateEntity):
-    """Shows an available HASS.Agent .NET10 release and installs it on request."""
+    """Shows an available UmbralBridge release and installs it on request."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -176,14 +176,14 @@ class HassAgentUpdate(HassAgentAvailableEntity, UpdateEntity):
         if not self.hass.data.get(DOMAIN, {}).get(self._entry_id, {}).get("ha_api_only", False):
             await mqtt.async_publish(
                 self.hass,
-                f"hass.agent/update/{self._serial_number}/install",
+                f"umbral.bridge/update/{self._serial_number}/install",
                 "install",
                 qos=0,
                 retain=False,
             )
 
         self.hass.bus.async_fire(
-            "hass_agent_command",
+            "umbral_bridge_command",
             {
                 "serial_number": self._serial_number,
                 "command_type": "update_install",

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a bug in the HASS.Agent .NET10 Integration
+about: Report a bug in the UmbralBridge Integration
 title: 'Bug: '
 labels: bug
 assignees: ''
@@ -9,7 +9,7 @@ assignees: ''
 
 Please make sure your bug is not already listed in this repository's GitHub Issues:
 
-https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/issues
+https://github.com/UmbralBridge/Integration/issues
 
 If you are not sure, do not worry, just go ahead and we will discuss it.
 
@@ -32,8 +32,8 @@ If applicable, add screenshots to help explain your problem.
 
 **Environment (please complete the following):**
  - Home Assistant version:
- - HASS.Agent .NET10 Integration version:
- - HASS.Agent .NET10 (tray app) version:
+ - UmbralBridge Integration version:
+ - UmbralBridge (tray app) version:
  - Installation method: [HACS / Manual]
  - MQTT broker: [Mosquitto add-on / Other]
 
@@ -48,7 +48,7 @@ If applicable, add screenshots to help explain your problem.
  - [ ] Other
 
 **Logs**
-If possible, please include relevant Home Assistant logs. You can find them under **Settings > System > Logs**, filter for `hass_agent`.
+If possible, please include relevant Home Assistant logs. You can find them under **Settings > System > Logs**, filter for `umbral_bridge`.
 
 <details>
 <summary>Home Assistant log</summary>

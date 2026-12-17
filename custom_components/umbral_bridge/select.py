@@ -1,4 +1,4 @@
-"""Select platform for HASS.Agent: the default audio output and input device."""
+"""Select platform for UmbralBridge: the default audio output and input device."""
 
 from __future__ import annotations
 
@@ -153,7 +153,7 @@ class HassAgentAudioSelect(HassAgentAvailableEntity, SelectEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-state": {
-                        "topic": f"hass.agent/sensors/{self._serial_number}/state",
+                        "topic": f"umbral.bridge/sensors/{self._serial_number}/state",
                         "msg_callback": self._updated,
                         "qos": 0,
                     }
@@ -164,7 +164,7 @@ class HassAgentAudioSelect(HassAgentAvailableEntity, SelectEntity):
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_sensor_data_{self._entry_id}",
+                f"umbral_bridge_sensor_data_{self._entry_id}",
                 self._apply,
             )
         )
@@ -184,7 +184,7 @@ class HassAgentAudioSelect(HassAgentAvailableEntity, SelectEntity):
             try:
                 await mqtt.async_publish(
                     self.hass,
-                    f"hass.agent/buttons/{self._serial_number}/cmd",
+                    f"umbral.bridge/buttons/{self._serial_number}/cmd",
                     json.dumps(payload),
                     qos=0,
                     retain=False,
@@ -193,7 +193,7 @@ class HassAgentAudioSelect(HassAgentAvailableEntity, SelectEntity):
                 # The broker being away must not keep the command from the HA API transport.
                 _LOGGER.debug("audio device command not sent over MQTT: %s", err)
 
-        self.hass.bus.async_fire("hass_agent_command", {
+        self.hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": self._serial_number,
             "command_type": "button_command",
             "target": "app",

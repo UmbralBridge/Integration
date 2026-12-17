@@ -5,13 +5,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, call
 
-PATH = Path(__file__).resolve().parents[1] / "custom_components/hass_agent/releases.py"
+PATH = Path(__file__).resolve().parents[1] / "custom_components/umbral_bridge/releases.py"
 SPEC = importlib.util.spec_from_file_location("releases", PATH)
 releases = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(releases)
 
-API = "https://api.github.com/repos/genio720/HASS.Agent.NET10-Integration/releases"
-PAGE = "https://github.com/genio720/HASS.Agent.NET10-Integration/releases"
+API = "https://api.github.com/repos/UmbralBridge/Integration/releases"
+PAGE = "https://github.com/UmbralBridge/Integration/releases"
 
 
 def reply(status, data):
@@ -52,7 +52,7 @@ class ForkReleaseTests(unittest.IsolatedAsyncioTestCase):
                 await releases.latest_integration(session, "10.14.1")
 
     def test_windows_links(self):
-        link = "https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.15.0-beta.1"
+        link = "https://github.com/UmbralBridge/Companion/releases/tag/v10.15.0-beta.1"
         self.assertEqual(releases.client_release_url(link), link)
-        for value in (None, link.replace("genio720", "v1k70rk4"), link + "/../other", PAGE):
+        for value in (None, link.replace("UmbralBridge/Companion", "genio720/HASS.Agent.NET10"), link + "/../other", PAGE):
             self.assertIsNone(releases.client_release_url(value))

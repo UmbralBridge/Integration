@@ -15,8 +15,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.hass_agent import handle_apis_changed
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN
+from custom_components.umbral_bridge import handle_apis_changed
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 

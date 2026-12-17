@@ -1,7 +1,7 @@
 """The cover of what a PC plays, over the HA API: handed to the player, kept off the bus.
 
 As an event the recorder took it for one to store: a warning in Home Assistant's log for
-every cover over 32 KB ("Event data for hass_agent_media_thumbnail exceed maximum size"),
+every cover over 32 KB ("Event data for umbral_bridge_media_thumbnail exceed maximum size"),
 and a row in the database for every smaller one.
 """
 
@@ -23,7 +23,7 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
-from custom_components.hass_agent.const import (
+from custom_components.umbral_bridge.const import (
     CONF_HA_API,
     CONF_USER_ID,
     DOMAIN,
@@ -32,7 +32,7 @@ from custom_components.hass_agent.const import (
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 OTHER = "ffffffffffffffffffffffffffffffff"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.14.1"}
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.14.1"}
 PLAYER = "media_player.my_pc"
 
 # The start of a JPEG and of a PNG, with something after it: the player tells the kind of a
@@ -82,17 +82,17 @@ async def _set_up(hass: HomeAssistant, user_id: str, serial: str = SERIAL, name:
 async def _player(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """The PC says it has a media player, which brings the entity, and that it plays."""
     hass.bus.async_fire(
-        "hass_agent_device_update",
+        "umbral_bridge_device_update",
         {"serial_number": entry.unique_id, "device": entry.data["device"], "apis": {"media_player": True}},
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     hass.data[DOMAIN][entry.entry_id]["app_online"] = True
-    async_dispatcher_send(hass, f"hass_agent_media_state_{entry.entry_id}", {"state": "playing", "volume": 20})
+    async_dispatcher_send(hass, f"umbral_bridge_media_state_{entry.entry_id}", {"state": "playing", "volume": 20})
     await hass.async_block_till_done()
 
 
 async def _send(client, serial: str, **thumbnail: str | None) -> dict:
-    await client.send_json_auto_id({"type": "hass_agent/media_thumbnail", "serial_number": serial, **thumbnail})
+    await client.send_json_auto_id({"type": "umbral_bridge/media_thumbnail", "serial_number": serial, **thumbnail})
     return await client.receive_json()
 
 
@@ -216,8 +216,8 @@ async def test_a_cover_that_comes_before_the_player_is_there_is_the_player_s_whe
     else:
         await client.send_json_auto_id(
             {
-                "type": "hass_agent/fire",
-                "event_type": "hass_agent_media_thumbnail",
+                "type": "umbral_bridge/fire",
+                "event_type": "umbral_bridge_media_thumbnail",
                 "event_data": {"serial_number": SERIAL, "thumbnail": encoded},
             }
         )
@@ -251,12 +251,12 @@ async def test_the_subscription_names_the_commands_that_take_a_picture(
     client, user = await _user_client(hass, hass_ws_client, "pc-user")
     await _pc(hass, user.id)
 
-    await client.send_json_auto_id({"type": "hass_agent/subscribe", "serial_number": SERIAL})
+    await client.send_json_auto_id({"type": "umbral_bridge/subscribe", "serial_number": SERIAL})
     answer = await client.receive_json()
 
     # A client goes by this list: the cover is sent with the command only when it is here.
     assert answer["success"]
-    assert answer["result"] == {"commands": ["hass_agent/media_thumbnail", "hass_agent/screenshot"]}
+    assert answer["result"] == {"commands": ["umbral_bridge/media_thumbnail", "umbral_bridge/screenshot"]}
 
 
 async def test_an_older_client_s_event_still_sets_the_cover(
@@ -267,8 +267,8 @@ async def test_an_older_client_s_event_still_sets_the_cover(
 
     await client.send_json_auto_id(
         {
-            "type": "hass_agent/fire",
-            "event_type": "hass_agent_media_thumbnail",
+            "type": "umbral_bridge/fire",
+            "event_type": "umbral_bridge_media_thumbnail",
             "event_data": {"serial_number": SERIAL, "thumbnail": base64.b64encode(JPEG).decode()},
         }
     )

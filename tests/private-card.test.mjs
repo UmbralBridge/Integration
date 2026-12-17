@@ -19,15 +19,15 @@ const elements = new Map();
 globalThis.HTMLElement = Element;
 globalThis.customElements = { define: (key, type) => elements.set(key, type), get: key => elements.get(key) };
 globalThis.document = { hidden: false, createElement: key => new (elements.get(key) || Element)() };
-await import("../custom_components/hass_agent/private-pc-card.js");
+await import("../custom_components/umbral_bridge/umbral-bridge-card.js");
 
-const Card = elements.get("private-pc-card");
+const Card = elements.get("umbral-bridge-card");
 
 test("the bundled card registers once in the dashboard picker", async () => {
   const original = Card;
-  await import("../custom_components/hass_agent/private-pc-card.js?reload");
+  await import("../custom_components/umbral_bridge/umbral-bridge-card.js?reload");
   assert.equal(Card, original);
-  assert.deepEqual(globalThis.customCards.map(card => card.type), ["private-pc-card"]);
+  assert.deepEqual(globalThis.customCards.map(card => card.type), ["umbral-bridge-card"]);
 });
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -159,7 +159,7 @@ test("Spanish labels keep English commands and follow a live language change", a
   try {
     await lock.onclick();
     assert.deepEqual(calls.find(msg => msg.op === "request"),
-      { type: "hass_agent/private", op: "request", device: "pc", action: "lock" });
+      { type: "umbral_bridge/private", op: "request", device: "pc", action: "lock" });
     card.hass = { ...ha, language: "en" };
     await flush();
     assert.match(card.text(), /Manage access/);
@@ -224,7 +224,7 @@ test("owner can opt in to sharing activity without sending titles", async () => 
   globalThis.confirm = () => true;
   try {
     await button.onclick();
-    assert.deepEqual(changes, [{ type: "hass_agent/private", op: "sharing", device: "pc", shared: true }]);
+    assert.deepEqual(changes, [{ type: "umbral_bridge/private", op: "sharing", device: "pc", shared: true }]);
   } finally {
     delete globalThis.confirm;
     card.reset();
@@ -255,7 +255,7 @@ test("rename targets one PC even when both report the same connection IP", async
     await card.refresh();
     assert.equal(card.fields.get("bbbb2222").address.textContent, "");
     await editor.children[2].onclick();
-    assert.deepEqual(calls, [{ type: "hass_agent/private", op: "rename", device: "bbbb2222", name: "Estudio" }]);
+    assert.deepEqual(calls, [{ type: "umbral_bridge/private", op: "rename", device: "bbbb2222", name: "Estudio" }]);
     assert.match(card.text(), /Estudio/);
     assert.match(card.text(), /Lenovo/);
     assert.doesNotMatch(card.text(), /aaaa1111/);
@@ -289,7 +289,7 @@ test("the owner must confirm new automation fields without granting the rest", a
     assert.equal(changes.length, 0);
     globalThis.confirm = () => true;
     await choose();
-    assert.deepEqual(changes, [{ type: "hass_agent/private", op: "automation", device: "pc", rights: ["activity", "rule_1"] }]);
+    assert.deepEqual(changes, [{ type: "umbral_bridge/private", op: "automation", device: "pc", rights: ["activity", "rule_1"] }]);
   } finally {
     delete globalThis.confirm;
     card.reset();
@@ -312,7 +312,7 @@ test("activity-only guests see playback without owner settings or power access",
 test("picker provides a localized description", () => {
   const entry = globalThis.customCards[0];
   document.documentElement = { lang: "es-CL" };
-  assert.equal(entry.name, "HASS.Agent · PC privados");
+  assert.equal(entry.name, "UmbralBridge · PC privados");
   assert.match(entry.description, /Vincula tus PC/);
   document.documentElement.lang = "en";
   assert.match(entry.description, /Pair your Windows PCs/);
@@ -433,7 +433,7 @@ test("the owner grants and revokes basic access without changing automation or s
     assert.equal(changes.length, 0);
     globalThis.confirm = () => true;
     await share.onclick();
-    const base = { type: "hass_agent/private", op: "grant", device: "machine", recipient: "guest" };
+    const base = { type: "umbral_bridge/private", op: "grant", device: "machine", recipient: "guest" };
     assert.deepEqual(changes, [{ ...base, rights: ["power", "disconnect_reason", "name"] }]);
     await find("Revocar acceso de lectura").onclick();
     assert.deepEqual(changes[1], { ...base, rights: [] });
@@ -689,14 +689,14 @@ test("individual mode reads only its chosen PC and never falls back to a differe
 test("editor emits only the selected ID and mode alongside existing settings", async () => {
   const editor = Card.getConfigElement();
   editor.dispatchEvent = event => { editor.last = event.detail.config; };
-  editor.setConfig({ type:"custom:private-pc-card", mode:"individual" });
+  editor.setConfig({ type:"custom:umbral-bridge-card", mode:"individual" });
   editor.hass = twoComputers();
   await flush();
   const select = editor.shadowRoot.children.at(-1).children[0];
   assert.equal(select.children[2].textContent, "Studio");
   select.value = "b";
   select.onchange();
-  assert.deepEqual(editor.last, { type:"custom:private-pc-card", mode:"individual", device:"b" });
+  assert.deepEqual(editor.last, { type:"custom:umbral-bridge-card", mode:"individual", device:"b" });
   editor.change("compact");
-  assert.deepEqual(editor.last, { type:"custom:private-pc-card", mode:"compact" });
+  assert.deepEqual(editor.last, { type:"custom:umbral-bridge-card", mode:"compact" });
 });

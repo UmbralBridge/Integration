@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 
 TRANSLATIONS = (
-    Path(__file__).parents[1] / "custom_components" / "hass_agent" / "translations"
+    Path(__file__).parents[1] / "custom_components" / "umbral_bridge" / "translations"
 )
 
 # Names that a translation keeps letter for letter wherever the English text has them.
 # "Home Assistant" is not in the list: a text can write it without the space (as the
 # Chinese one does), which is a matter of spelling and not a translated name.
-NAMES = ("Marketplace", "HACS", "HASS.Agent")
+NAMES = ("Marketplace", "HACS", "UmbralBridge")
 
 LANGUAGES = sorted(
     path.stem for path in TRANSLATIONS.glob("*.json") if path.stem != "en"

@@ -1,1 +1,1 @@
-"""Tests for the HASS.Agent .NET10 integration."""
+"""Tests for the UmbralBridge integration."""

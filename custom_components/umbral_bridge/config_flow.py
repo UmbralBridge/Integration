@@ -1,4 +1,4 @@
-"""Config flow for HASS.Agent"""
+"""Config flow for UmbralBridge"""
 
 from __future__ import annotations
 
@@ -92,8 +92,8 @@ _UNREADABLE = "unreadable"
 def _client_compatibility(device: dict[str, Any]) -> str | None:
     """Classify the Windows client that sent a discovery message.
 
-    Returns "legacy" for the original pre-.NET10 HASS.Agent, "outdated" for a
-    HASS.Agent .NET10 older than the supported minimum, "unreadable" when the
+    Returns "legacy" for the original pre-.NET10 UmbralBridge, "outdated" for a
+    UmbralBridge older than the supported minimum, "unreadable" when the
     version says nothing, and None when it is fine.
 
     The old client sends a discovery message of the same shape — this integration
@@ -229,7 +229,7 @@ class FlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is None:
             return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
-        return self.async_create_entry(title="HASS.Agent Private", data={"private_only": True})
+        return self.async_create_entry(title="UmbralBridge Private", data={"private_only": True})
 
 
 class _UpstreamFlow:
@@ -259,10 +259,10 @@ class _UpstreamFlow:
 
     async def async_step_mqtt(self, discovery_info: MqttServiceInfo) -> ConfigFlowResult:
         """Handle a flow initialized by MQTT discovery."""
-        # Only the bare device topic (hass.agent/devices/<serial>) is a discovery
+        # Only the bare device topic (umbral.bridge/devices/<serial>) is a discovery
         # payload. Sub-topics like .../availability match the same wildcard but carry
         # plain text (online/offline), so ignore them quietly here.
-        if "/" in discovery_info.topic.removeprefix("hass.agent/devices/"):
+        if "/" in discovery_info.topic.removeprefix("umbral.bridge/devices/"):
             return self.async_abort(reason="not_supported")
 
         if not discovery_info.payload:
@@ -309,7 +309,7 @@ class _UpstreamFlow:
 
         # The topic is the one a broker ACL can limit a PC to; the payload must not speak
         # for another PC than the topic it came on.
-        if not valid_serial(serial_number) or discovery_info.topic != f"hass.agent/devices/{serial_number}":
+        if not valid_serial(serial_number) or discovery_info.topic != f"umbral.bridge/devices/{serial_number}":
             _logger.warning(
                 "ignoring discovery payload on '%s': its serial number does not match the topic",
                 discovery_info.topic,
@@ -379,8 +379,8 @@ class _UpstreamFlow:
 
         self._abort_if_unique_id_configured()
 
-        # "hass.agent/devices/#" is hardcoded in HASS.Agent's manifest
-        assert discovery_info.subscribed_topic == "hass.agent/devices/#"
+        # "umbral.bridge/devices/#" is hardcoded in UmbralBridge's manifest
+        assert discovery_info.subscribed_topic == "umbral.bridge/devices/#"
 
         self._device_name = device_name
 
@@ -519,7 +519,7 @@ class _UpstreamFlow:
                 if isinstance(data.get("serial_number"), str):
                     self._ha_api_payload = data
 
-            self._ha_api_unsub = self.hass.bus.async_listen("hass_agent_device_update", _capture)
+            self._ha_api_unsub = self.hass.bus.async_listen("umbral_bridge_device_update", _capture)
             self._pending_unsub = async_dispatcher_connect(self.hass, SIGNAL_PENDING_DEVICE, _capture_pending)
 
         if user_input is not None:

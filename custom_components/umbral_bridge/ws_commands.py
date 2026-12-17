@@ -5,29 +5,29 @@ which take an administrator's token: a PC that was broken into gave away a token
 can change everything in Home Assistant. With these two commands the PC can use a user
 of its own who is not an administrator. What such a user may do through them is narrow:
 
-- `hass_agent/fire` puts one of the client's own event types on the bus, for the PC's
+- `umbral_bridge/fire` puts one of the client's own event types on the bus, for the PC's
   own serial number only. The listeners that handle them are the ones `fire_event`
   always fed, so nothing else changes.
-- `hass_agent/subscribe` passes on the commands for that one PC, and nothing else
+- `umbral_bridge/subscribe` passes on the commands for that one PC, and nothing else
   (`subscribe_events` showed every PC's commands to every PC).
 
 A user who is not an administrator speaks for a PC once an administrator has approved
 it: a new PC through the usual discovery confirmation, a PC already set up through a
 confirmation of its own. Administrators are let through, as `fire_event` lets them.
 
-- `hass_agent/provision`, for an administrator only, is the easy way there: a PC that
+- `umbral_bridge/provision`, for an administrator only, is the easy way there: a PC that
   connects with an administrator's token asks for a user of its own, and gets one with
   a token, already approved for it.
 
-- `hass_agent/screenshot` hands a screenshot the PC was asked for to that PC's image
+- `umbral_bridge/screenshot` hands a screenshot the PC was asked for to that PC's image
   entity. It does not go on the bus as the client's events do: there, everything that
   listens to all events would be given the picture.
 
-- `hass_agent/media_thumbnail` hands the cover of what the PC plays to that PC's media
+- `umbral_bridge/media_thumbnail` hands the cover of what the PC plays to that PC's media
   player. Off the bus as well: the recorder takes every event there for one to store,
   and a cover is too large for that.
 
-The answer to `hass_agent/subscribe` names the last two, so a client knows which of them
+The answer to `umbral_bridge/subscribe` names the last two, so a client knows which of them
 this integration has.
 """
 
@@ -66,16 +66,16 @@ _logger = logging.getLogger(__name__)
 # The events the client sends, the ones the integration listens to.
 CLIENT_EVENTS = frozenset(
     {
-        "hass_agent_device_update",
-        "hass_agent_service_update",
-        "hass_agent_update_state",
-        "hass_agent_sensor_update",
-        "hass_agent_media_update",
-        "hass_agent_media_thumbnail",
-        "hass_agent_notification_action",
-        "hass_agent_hotkey",
-        "hass_agent_persistent_notification",
-        "hass_agent_availability",
+        "umbral_bridge_device_update",
+        "umbral_bridge_service_update",
+        "umbral_bridge_update_state",
+        "umbral_bridge_sensor_update",
+        "umbral_bridge_media_update",
+        "umbral_bridge_media_thumbnail",
+        "umbral_bridge_notification_action",
+        "umbral_bridge_hotkey",
+        "umbral_bridge_persistent_notification",
+        "umbral_bridge_availability",
     }
 )
 
@@ -83,12 +83,12 @@ CLIENT_EVENTS = frozenset(
 # an update when there is no broker to carry the request.
 CLIENT_COMMANDS = frozenset({"install_update"})
 
-# The commands a PC hands a picture over with. The answer to hass_agent/subscribe lists
+# The commands a PC hands a picture over with. The answer to umbral_bridge/subscribe lists
 # them: a client (10.14.1+) uses one only when it is named there, and sends the cover as
 # an event to an integration that does not name it.
-PICTURE_COMMANDS = ("hass_agent/media_thumbnail", "hass_agent/screenshot")
+PICTURE_COMMANDS = ("umbral_bridge/media_thumbnail", "umbral_bridge/screenshot")
 
-COMMAND_EVENT = "hass_agent_command"
+COMMAND_EVENT = "umbral_bridge_command"
 
 # As long as the profile page of Home Assistant offers for a long-lived token.
 PROVISIONED_TOKEN_LIFETIME = timedelta(days=3650)
@@ -100,8 +100,8 @@ PROVISIONED_TOKEN_LIFETIME = timedelta(days=3650)
 MAX_PENDING_PER_USER = 3
 
 # In the context of a flow that asks for an approval: who asked, and for which PC.
-REQUESTED_BY = "hass_agent_requested_by"
-REQUESTED_FOR = "hass_agent_requested_for"
+REQUESTED_BY = "umbral_bridge_requested_by"
+REQUESTED_FOR = "umbral_bridge_requested_for"
 # In hass.data of the integration: the requests whose flow is being started.
 REQUESTS_STARTING_KEY = "_approval_requests_starting"
 
@@ -215,7 +215,7 @@ def _ask_for_approval(hass: HomeAssistant, data: dict[str, Any], user_id: str) -
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/fire",
+        vol.Required("type"): "umbral_bridge/fire",
         vol.Required("event_type"): vol.In(CLIENT_EVENTS | {COMMAND_EVENT}),
         vol.Required("event_data"): dict,
     }
@@ -235,7 +235,7 @@ def ws_fire(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
         return
 
     if not may_speak_for(hass, connection.user, serial_number):
-        if event_type == "hass_agent_device_update":
+        if event_type == "umbral_bridge_device_update":
             _ask_for_approval(hass, data, connection.user.id)
         connection.send_error(
             msg["id"],
@@ -251,7 +251,7 @@ def ws_fire(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/subscribe",
+        vol.Required("type"): "umbral_bridge/subscribe",
         vol.Required("serial_number"): str,
     }
 )
@@ -281,7 +281,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/screenshot",
+        vol.Required("type"): "umbral_bridge/screenshot",
         vol.Required("serial_number"): str,
         vol.Required("image"): str,
     }
@@ -307,7 +307,7 @@ def ws_screenshot(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/media_thumbnail",
+        vol.Required("type"): "umbral_bridge/media_thumbnail",
         vol.Required("serial_number"): str,
         vol.Optional("thumbnail"): vol.Any(str, None),
     }
@@ -359,7 +359,7 @@ def _entry_spoken_for(
 
     entry = _entry_for(hass, serial_number)
     if entry is None:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "no HASS.Agent device with this serial number")
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "no UmbralBridge device with this serial number")
     return entry
 
 
@@ -394,7 +394,7 @@ def _used_by_another_pc(hass: HomeAssistant, entry: ConfigEntry, user_id: str) -
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/provision",
+        vol.Required("type"): "umbral_bridge/provision",
         vol.Required("serial_number"): str,
     }
 )
@@ -422,7 +422,7 @@ async def ws_provision(hass: HomeAssistant, connection: websocket_api.ActiveConn
     serial_number = msg["serial_number"]
     entry = _entry_for(hass, serial_number) if valid_serial(serial_number) else None
     if entry is None:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "no HASS.Agent device with this serial number")
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "no UmbralBridge device with this serial number")
         return
 
     # Only a user this command made for this very PC is used again, and only while it is
@@ -446,7 +446,7 @@ async def ws_provision(hass: HomeAssistant, connection: websocket_api.ActiveConn
         # itself, never for anyone else; asking here again removes them all. Home Assistant
         # defines the group; it is the same one a person made under Settings > People
         # without "Administrator" ticked.
-        user = await hass.auth.async_create_user(f"HASS.Agent {entry.title}", group_ids=[GROUP_ID_USER])
+        user = await hass.auth.async_create_user(f"UmbralBridge {entry.title}", group_ids=[GROUP_ID_USER])
 
     # The user is the PC's alone: every earlier token of it goes, whatever name the PC had
     # when it was made, so asking again also replaces a token that got out.
@@ -454,7 +454,7 @@ async def ws_provision(hass: HomeAssistant, connection: websocket_api.ActiveConn
         if old.token_type == TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN:
             hass.auth.async_remove_refresh_token(old)
 
-    client_name = f"HASS.Agent {entry.title}"
+    client_name = f"UmbralBridge {entry.title}"
 
     refresh_token = await hass.auth.async_create_refresh_token(
         user,

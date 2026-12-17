@@ -5,8 +5,8 @@ import re
 
 from packaging.version import Version
 
-CLIENT_REPO = "genio720/HASS.Agent.NET10"
-INTEGRATION_REPO = "genio720/HASS.Agent.NET10-Integration"
+CLIENT_REPO = "UmbralBridge/Companion"
+INTEGRATION_REPO = "UmbralBridge/Integration"
 CLIENT_PAGE = f"https://github.com/{CLIENT_REPO}/releases"
 INTEGRATION_PAGE = f"https://github.com/{INTEGRATION_REPO}/releases"
 RELEASES_API = f"https://api.github.com/repos/{INTEGRATION_REPO}/releases"

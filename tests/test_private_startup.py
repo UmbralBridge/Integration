@@ -4,13 +4,13 @@ import ast
 import json
 from pathlib import Path
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "hass_agent"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "umbral_bridge"
 
 
 def test_marketplace_install_contains_the_card():
     manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
     assert "frontend" in manifest["dependencies"]
-    assert (COMPONENT / "private-pc-card.js").is_file()
+    assert (COMPONENT / "umbral-bridge-card.js").is_file()
     module = ast.parse((COMPONENT / "private_ws.py").read_text(encoding="utf-8"))
     calls = {ast.unparse(node.func) for node in ast.walk(module) if isinstance(node, ast.Call)}
     assert "hass.http.async_register_static_paths" in calls

@@ -1,4 +1,4 @@
-"""Repairs platform for HASS.Agent."""
+"""Repairs platform for UmbralBridge."""
 
 from __future__ import annotations
 

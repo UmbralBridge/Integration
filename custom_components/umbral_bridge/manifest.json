@@ -1,0 +1,21 @@
+{
+  "domain": "umbral_bridge",
+  "name": "UmbralBridge",
+  "categories": [
+    "computers_network"
+  ],
+  "codeowners": [
+    "@genio720"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/UmbralBridge/Integration/releases",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/UmbralBridge/Integration/issues",
+  "loggers": ["custom_components.umbral_bridge"],
+  "version": "1.0.0-beta.1"
+}

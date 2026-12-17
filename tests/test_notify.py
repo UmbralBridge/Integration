@@ -9,8 +9,8 @@ import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN
-from custom_components.hass_agent.notify import HassAgentNotifyEntity, _prepare_image
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN
+from custom_components.umbral_bridge.notify import HassAgentNotifyEntity, _prepare_image
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 
@@ -23,7 +23,7 @@ def _fake_sign(_hass, path, _lifetime, use_content_user=False):
 @pytest.fixture
 def signing():
     """Signing needs the http component's secret; the address it produces is what matters here."""
-    with patch("custom_components.hass_agent.notify.async_sign_path", side_effect=_fake_sign):
+    with patch("custom_components.umbral_bridge.notify.async_sign_path", side_effect=_fake_sign):
         yield
 
 
@@ -95,9 +95,9 @@ def _entity(hass: HomeAssistant, **entry_data) -> HassAgentNotifyEntity:
 
 async def test_fields_of_their_own_win_over_data(hass: HomeAssistant, signing) -> None:
     entity = _entity(hass, **{CONF_HA_API: True})
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
-    await entity.async_send_hass_agent_notification(
+    await entity.async_send_umbral_bridge_notification(
         "Somebody is at the door",
         None,
         {"style": "toast", "duration": 5, "actions": [{"action": "old", "title": "Old"}]},
@@ -120,23 +120,23 @@ async def test_fields_of_their_own_win_over_data(hass: HomeAssistant, signing) -
 async def test_ha_api_only_pc_gets_no_mqtt_message(hass: HomeAssistant, signing) -> None:
     entity = _entity(hass, **{CONF_HA_API: True})
 
-    with patch("custom_components.hass_agent.notify.mqtt.async_publish", new=AsyncMock()) as publish:
-        await entity.async_send_hass_agent_notification("Hello")
+    with patch("custom_components.umbral_bridge.notify.mqtt.async_publish", new=AsyncMock()) as publish:
+        await entity.async_send_umbral_bridge_notification("Hello")
 
     publish.assert_not_called()
 
 
 async def test_mqtt_pc_gets_the_notification_on_its_topic_and_the_bus(hass: HomeAssistant, signing) -> None:
     entity = _entity(hass)
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
-    with patch("custom_components.hass_agent.notify.mqtt.async_publish", new=AsyncMock()) as publish:
-        await entity.async_send_hass_agent_notification("Hello", "Title", image="camera.front_door")
+    with patch("custom_components.umbral_bridge.notify.mqtt.async_publish", new=AsyncMock()) as publish:
+        await entity.async_send_umbral_bridge_notification("Hello", "Title", image="camera.front_door")
     await hass.async_block_till_done()
 
     publish.assert_awaited_once()
     _, topic, raw = publish.await_args.args[:3]
-    assert topic == f"hass.agent/notifications/{SERIAL}"
+    assert topic == f"umbral.bridge/notifications/{SERIAL}"
     sent = json.loads(raw)
     assert sent["title"] == "Title"
     assert sent["data"]["image_path"] == "/api/camera_proxy/camera.front_door?authSig=signed"

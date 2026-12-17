@@ -15,7 +15,7 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 ANNOUNCE = {"serial_number": SERIAL, "command_type": "announce"}
@@ -37,7 +37,7 @@ async def ha_api_pc(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
         title="MY-PC",
         data={
             CONF_HA_API: True,
-            "device": {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.9.0"},
+            "device": {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.9.0"},
             "apis": {},
         },
     )
@@ -52,7 +52,7 @@ async def ha_api_pc(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
 
 
 async def test_setup_asks_the_pc_to_announce(hass: HomeAssistant, mqtt_mock) -> None:
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
     assert await async_setup_component(hass, "http", {})
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -71,7 +71,7 @@ async def test_setup_asks_the_pc_to_announce(hass: HomeAssistant, mqtt_mock) -> 
 
 
 async def test_reload_asks_again_after_its_setup(hass: HomeAssistant, ha_api_pc: MockConfigEntry) -> None:
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
     assert await hass.config_entries.async_reload(ha_api_pc.entry_id)
     await hass.async_block_till_done()
@@ -84,7 +84,7 @@ async def test_reload_asks_again_after_its_setup(hass: HomeAssistant, ha_api_pc:
 
 
 async def test_unloaded_pc_is_not_asked(hass: HomeAssistant, ha_api_pc: MockConfigEntry) -> None:
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
     assert await hass.config_entries.async_reload(ha_api_pc.entry_id)
     await hass.async_block_till_done()

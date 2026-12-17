@@ -1,4 +1,4 @@
-"""Provides device triggers for HASS.Agent."""
+"""Provides device triggers for UmbralBridge."""
 from __future__ import annotations
 
 from typing import Any
@@ -64,7 +64,7 @@ TRIGGER_SCHEMA = vol.Any(
 async def async_get_triggers(
     hass: HomeAssistant, device_id: str
 ) -> list[dict[str, Any]]:
-    """List device triggers for HASS.Agent devices."""
+    """List device triggers for UmbralBridge devices."""
 
     types = sorted(NOTIFICATION_TRIGGER_TYPES)
     types.append("update_available")
@@ -133,7 +133,7 @@ async def async_attach_trigger(
     if config[CONF_TYPE] == "notifications_mqtt":
         mqtt_config = {
             CONF_PLATFORM: "mqtt",
-            CONF_TOPIC: f"hass.agent/notifications/{topic_id}/actions",
+            CONF_TOPIC: f"umbral.bridge/notifications/{topic_id}/actions",
             CONF_ENCODING: DEFAULT_ENCODING,
             CONF_QOS: 0,
             CONF_PAYLOAD: config[CONF_ACTION],

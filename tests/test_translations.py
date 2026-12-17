@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-TRANSLATIONS = Path(__file__).parents[1] / "custom_components" / "hass_agent" / "translations"
+TRANSLATIONS = Path(__file__).parents[1] / "custom_components" / "umbral_bridge" / "translations"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 

@@ -15,12 +15,12 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
-from custom_components.hass_agent import WS_AVAILABILITY_TIMEOUT
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN
+from custom_components.umbral_bridge import WS_AVAILABILITY_TIMEOUT
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN
 
 SERIAL = "0123456789abcdef0123456789abcdef"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.9.3"}
-AVAILABILITY_TOPIC = f"hass.agent/devices/{SERIAL}/availability"
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.9.3"}
+AVAILABILITY_TOPIC = f"umbral.bridge/devices/{SERIAL}/availability"
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def _app_online(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
 
 
 async def _heartbeat(hass: HomeAssistant) -> None:
-    hass.bus.async_fire("hass_agent_availability", {"serial_number": SERIAL, "online": True})
+    hass.bus.async_fire("umbral_bridge_availability", {"serial_number": SERIAL, "online": True})
     await hass.async_block_till_done()
 
 
@@ -130,7 +130,7 @@ async def test_an_app_that_never_shows_up_on_the_ha_api_goes_offline(
     hass: HomeAssistant, ha_api_pc: MockConfigEntry
 ) -> None:
     """A PC with the service only: the app counted as online for good, so its commands went nowhere."""
-    hass.bus.async_fire("hass_agent_service_update", {"serial_number": SERIAL, "status": {"online": True}})
+    hass.bus.async_fire("umbral_bridge_service_update", {"serial_number": SERIAL, "status": {"online": True}})
     await hass.async_block_till_done()
     assert _app_online(hass, ha_api_pc)
 

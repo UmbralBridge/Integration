@@ -23,20 +23,20 @@ from pytest_homeassistant.common import (
 )
 from pytest_homeassistant.typing import MqttMockHAClient
 
-from custom_components.hass_agent.const import (
+from custom_components.umbral_bridge.const import (
     CONF_HA_API,
     DOMAIN,
     EVENT_UPDATE_AVAILABLE,
     UPDATE_ANNOUNCED_DATA,
     UPDATE_ANNOUNCED_STORE,
 )
-from custom_components.hass_agent.device_trigger import async_get_triggers
+from custom_components.umbral_bridge.device_trigger import async_get_triggers
 
 SERIAL = "0123456789abcdef0123456789abcdef"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.11.0"}
-AVAILABILITY_TOPIC = f"hass.agent/devices/{SERIAL}/availability"
-UPDATE_TOPIC = f"hass.agent/update/{SERIAL}/state"
-INSTALL_TOPIC = f"hass.agent/update/{SERIAL}/install"
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.11.0"}
+AVAILABILITY_TOPIC = f"umbral.bridge/devices/{SERIAL}/availability"
+UPDATE_TOPIC = f"umbral.bridge/update/{SERIAL}/state"
+INSTALL_TOPIC = f"umbral.bridge/update/{SERIAL}/install"
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def _update_state(installed: str, latest: str, remote_install: bool | None = Non
         "installed_version": installed,
         "latest_version": latest,
         "update_available": installed != latest,
-        "release_url": f"https://github.com/genio720/HASS.Agent.NET10/releases/tag/v{latest}",
+        "release_url": f"https://github.com/UmbralBridge/Companion/releases/tag/v{latest}",
     }
     # An agent before 10.13.1 sends nothing about it.
     if remote_install is not None:
@@ -143,7 +143,7 @@ async def test_a_pc_whose_update_entity_comes_from_mqtt_discovery_is_announced_t
 ) -> None:
     # An agent before 10.7.3 has its update entity made by MQTT discovery, and the
     # integration adds no second one. The event does not depend on whose entity it is.
-    er.async_get(hass).async_get_or_create("update", "mqtt", f"{SERIAL}_hass_agent_net10_update")
+    er.async_get(hass).async_get_or_create("update", "mqtt", f"{SERIAL}_umbral_bridge_net10_update")
     events = async_capture_events(hass, EVENT_UPDATE_AVAILABLE)
 
     await _send(hass, UPDATE_TOPIC, _update_state("10.7.0", "10.13.0"))
@@ -260,7 +260,7 @@ async def test_the_install_goes_to_the_pc(
     hass: HomeAssistant, pc: MockConfigEntry, mqtt_mock: MqttMockHAClient
 ) -> None:
     # An agent that says nothing about it (before 10.13.1), and one that says it takes it.
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
 
     for remote_install in (None, True):
         await _send(hass, UPDATE_TOPIC, _update_state("10.13.0", "10.13.1", remote_install))
@@ -274,7 +274,7 @@ async def test_the_install_goes_to_the_pc(
 async def test_a_pc_that_installs_updates_only_at_the_pc_offers_no_install(
     hass: HomeAssistant, pc: MockConfigEntry, mqtt_mock: MqttMockHAClient
 ) -> None:
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
 
     await _send(hass, UPDATE_TOPIC, _update_state("10.13.1", "10.14.0", remote_install=False))
 
@@ -333,14 +333,14 @@ async def ha_api_pc(hass: HomeAssistant, mqtt_mock: MqttMockHAClient) -> MockCon
 
 
 async def _send_event(hass: HomeAssistant, state: str) -> None:
-    hass.bus.async_fire("hass_agent_update_state", {"serial_number": SERIAL, "state": json.loads(state)})
+    hass.bus.async_fire("umbral_bridge_update_state", {"serial_number": SERIAL, "state": json.loads(state)})
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_on_the_ha_api_the_install_goes_out_as_an_event_only(
     hass: HomeAssistant, ha_api_pc: MockConfigEntry, mqtt_mock: MqttMockHAClient
 ) -> None:
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
 
     await _send_event(hass, _update_state("10.13.0", "10.13.1", remote_install=True))
     assert _may_install(hass)
@@ -353,7 +353,7 @@ async def test_on_the_ha_api_the_install_goes_out_as_an_event_only(
 async def test_on_the_ha_api_a_pc_that_installs_only_at_the_pc_offers_no_install(
     hass: HomeAssistant, ha_api_pc: MockConfigEntry, mqtt_mock: MqttMockHAClient
 ) -> None:
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
 
     await _send_event(hass, _update_state("10.13.1", "10.14.0", remote_install=False))
 
@@ -376,7 +376,7 @@ async def test_a_state_meant_for_another_pc_changes_nothing_here(
 
     # Another PC on the same Home Assistant set its own switch.
     hass.bus.async_fire(
-        "hass_agent_update_state",
+        "umbral_bridge_update_state",
         {"serial_number": "f" * 32, "state": json.loads(_update_state("10.13.1", "10.14.0", remote_install=False))},
     )
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -435,7 +435,7 @@ async def test_a_state_meant_for_another_pc_leaves_this_device_page_alone(
     )
 
     hass.bus.async_fire(
-        "hass_agent_update_state",
+        "umbral_bridge_update_state",
         {"serial_number": "f" * 32, "state": json.loads(_update_state("10.14.0", "10.14.0"))},
     )
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -447,7 +447,7 @@ async def test_a_retry_with_an_older_state_does_not_come_after_a_newer_one(
     hass: HomeAssistant, pc: MockConfigEntry
 ) -> None:
     # An older agent's discovered entity is in the way: the state waits in a retry.
-    discovered = er.async_get(hass).async_get_or_create("update", "mqtt", f"{SERIAL}_hass_agent_net10_update")
+    discovered = er.async_get(hass).async_get_or_create("update", "mqtt", f"{SERIAL}_umbral_bridge_net10_update")
     await _send(hass, UPDATE_TOPIC, _update_state("10.11.0", "10.12.0"))
     assert _device_version(hass) == "10.11.0"
 

@@ -1,4 +1,4 @@
-"""The HASS.Agent integration."""
+"""The UmbralBridge integration."""
 
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ CONF_APP = "app"
 CONF_VOLUME = "volume"
 CONF_MUTED = "muted"
 SERVICE_STATUS_STORAGE_KEY = "_service_status"
-# The latest hass_agent_device_update payload per serial number, as it came over the HA API.
+# The latest umbral_bridge_device_update payload per serial number, as it came over the HA API.
 WS_DEVICES_STORAGE_KEY = "_ws_devices"
 
 # HA API (WebSocket) has no broker Last Will, so the device sends a heartbeat
@@ -120,7 +120,7 @@ def update_device_info(
     entry: ConfigEntry,
     new_device_info: dict[str, Any],
 ) -> None:
-    """Update the Home Assistant device registry from HASS.Agent device data."""
+    """Update the Home Assistant device registry from UmbralBridge device data."""
     device_info = new_device_info.get("device")
     if not isinstance(device_info, dict):
         _logger.debug("received device update without device info for %s", entry.unique_id)
@@ -157,7 +157,7 @@ def _async_request_announce(hass: HomeAssistant, entry: ConfigEntry) -> None:
     @callback
     def _ask(_arg: Any = None) -> None:
         hass.bus.async_fire(
-            "hass_agent_command",
+            "umbral_bridge_command",
             {"serial_number": entry.unique_id, "command_type": "announce"},
         )
 
@@ -223,7 +223,7 @@ async def _async_update_platform(
     should_load: bool,
     device_name: str,
 ) -> None:
-    """Load or unload a platform when a HASS.Agent API capability changes."""
+    """Load or unload a platform when a UmbralBridge API capability changes."""
     loaded = hass.data[DOMAIN][entry.entry_id]["loaded"]
     is_loaded = loaded.get(loaded_key, False)
 
@@ -257,7 +257,7 @@ def _async_remove_platform_entities(
 
 
 def _normalize_commands(commands: Any) -> tuple[tuple[str, str, str | None], ...]:
-    """Return a stable command descriptor tuple from a HASS.Agent command list."""
+    """Return a stable command descriptor tuple from a UmbralBridge command list."""
     if not isinstance(commands, list):
         return ()
 
@@ -857,7 +857,7 @@ async def _async_load_announced(hass: HomeAssistant) -> None:
 
 @callback
 def _announce_update(hass: HomeAssistant, entry: ConfigEntry, state: dict) -> None:
-    """Fire hass_agent_update_available once for each new version the PC offers.
+    """Fire umbral_bridge_update_available once for each new version the PC offers.
 
     The update entity cannot tell a new update from the same one coming back after a
     restart of the PC or of Home Assistant (it goes unknown or unavailable, then on
@@ -949,7 +949,7 @@ def _apply_update_state(hass: HomeAssistant, entry: ConfigEntry, state: dict) ->
     if not entry_data["loaded"].get("update", False):
         hass.async_create_background_task(
             _async_update_platform(hass, entry, Platform.UPDATE, "update", True, entry.title),
-            "hass.agent-update-platform",
+            "umbral.bridge-update-platform",
         )
     else:
         async_dispatcher_send(hass, SIGNAL_UPDATE_STATE.format(entry.entry_id))
@@ -962,8 +962,8 @@ def _discovered_update_entity_id(hass: HomeAssistant, entry: ConfigEntry) -> str
     not know to stop; while that entity exists, the integration must not add a
     second one. The agent sanitizes the serial number the same way for the id.
     """
-    sanitized = re.sub(r"[^a-z0-9]", "_", entry.unique_id.strip().lower()) or "hass_agent_net10"
-    return er.async_get(hass).async_get_entity_id("update", "mqtt", f"{sanitized}_hass_agent_net10_update")
+    sanitized = re.sub(r"[^a-z0-9]", "_", entry.unique_id.strip().lower()) or "umbral_bridge_net10"
+    return er.async_get(hass).async_get_entity_id("update", "mqtt", f"{sanitized}_umbral_bridge_net10_update")
 
 
 @callback
@@ -1020,7 +1020,7 @@ async def _async_publish_integration_info(hass: HomeAssistant, entry: ConfigEntr
     integration = await async_get_integration(hass, DOMAIN)
     await mqtt.async_publish(
         hass,
-        f"hass.agent/integration/{entry.unique_id}",
+        f"umbral.bridge/integration/{entry.unique_id}",
         json.dumps({"version": integration.version, "update_entity": True}),
         qos=0,
         retain=True,
@@ -1076,7 +1076,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         _async_store_device_data(hass, entry, data)
         hass.data[DOMAIN][entry.entry_id]["apis"] = apis
         hass.async_create_background_task(
-            handle_apis_changed(hass, entry, apis), "hass.agent-ws-device"
+            handle_apis_changed(hass, entry, apis), "umbral.bridge-ws-device"
         )
 
     @callback
@@ -1101,7 +1101,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         _refresh_availability(hass, entry)
         hass.async_create_background_task(
             handle_apis_changed(hass, entry, entry_data.get("apis", {})),
-            "hass.agent-ws-service",
+            "umbral.bridge-ws-service",
         )
 
     @callback
@@ -1125,7 +1125,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         if sensors is not None:
             async_dispatcher_send(
                 hass,
-                f"hass_agent_sensor_data_{entry.entry_id}",
+                f"umbral_bridge_sensor_data_{entry.entry_id}",
                 sensors,
             )
 
@@ -1138,7 +1138,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         if state is not None:
             async_dispatcher_send(
                 hass,
-                f"hass_agent_media_state_{entry.entry_id}",
+                f"umbral_bridge_media_state_{entry.entry_id}",
                 state,
             )
 
@@ -1164,7 +1164,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         if action:
             async_dispatcher_send(
                 hass,
-                f"hass_agent_notification_action_{entry.entry_id}",
+                f"umbral_bridge_notification_action_{entry.entry_id}",
                 data,
             )
 
@@ -1174,7 +1174,7 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         if data.get("serial_number") != entry.unique_id:
             return
         if data.get("hotkey"):
-            async_dispatcher_send(hass, f"hass_agent_hotkey_{entry.entry_id}", data)
+            async_dispatcher_send(hass, f"umbral_bridge_hotkey_{entry.entry_id}", data)
 
     @callback
     def _ws_persistent_notification(event) -> None:
@@ -1213,16 +1213,16 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         _arm_app_offline_timeout(hass, entry)
 
     return [
-        hass.bus.async_listen("hass_agent_device_update", _ws_device_update),
-        hass.bus.async_listen("hass_agent_service_update", _ws_service_update),
-        hass.bus.async_listen("hass_agent_update_state", _ws_update_state),
-        hass.bus.async_listen("hass_agent_sensor_update", _ws_sensor_update),
-        hass.bus.async_listen("hass_agent_media_update", _ws_media_update),
-        hass.bus.async_listen("hass_agent_media_thumbnail", _ws_media_thumbnail),
-        hass.bus.async_listen("hass_agent_notification_action", _ws_notification_action),
-        hass.bus.async_listen("hass_agent_hotkey", _ws_hotkey),
-        hass.bus.async_listen("hass_agent_persistent_notification", _ws_persistent_notification),
-        hass.bus.async_listen("hass_agent_availability", _ws_availability),
+        hass.bus.async_listen("umbral_bridge_device_update", _ws_device_update),
+        hass.bus.async_listen("umbral_bridge_service_update", _ws_service_update),
+        hass.bus.async_listen("umbral_bridge_update_state", _ws_update_state),
+        hass.bus.async_listen("umbral_bridge_sensor_update", _ws_sensor_update),
+        hass.bus.async_listen("umbral_bridge_media_update", _ws_media_update),
+        hass.bus.async_listen("umbral_bridge_media_thumbnail", _ws_media_thumbnail),
+        hass.bus.async_listen("umbral_bridge_notification_action", _ws_notification_action),
+        hass.bus.async_listen("umbral_bridge_hotkey", _ws_hotkey),
+        hass.bus.async_listen("umbral_bridge_persistent_notification", _ws_persistent_notification),
+        hass.bus.async_listen("umbral_bridge_availability", _ws_availability),
     ]
 
 
@@ -1250,7 +1250,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 # Upstream hooks are kept under non-platform names for future upstream merges.
 async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up HASS.Agent from a config entry."""
+    """Set up UmbralBridge from a config entry."""
 
     _logger.debug("setting up device from config entry: %s [%s]", entry.title, entry.unique_id)
 
@@ -1299,16 +1299,16 @@ async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool
                 response.raise_for_status()
                 response_json = await response.json()
         except (ClientError, TimeoutError) as ex:
-            raise ConfigEntryNotReady(f"Failed to connect to HASS.Agent at {url}") from ex
+            raise ConfigEntryNotReady(f"Failed to connect to UmbralBridge at {url}") from ex
 
         if not isinstance(response_json, dict):
-            raise ConfigEntryNotReady(f"Received invalid HASS.Agent info response from {url}")
+            raise ConfigEntryNotReady(f"Received invalid UmbralBridge info response from {url}")
 
         # Another PC (or anything else) may have the address by now: the notifications and
         # the API key go only to the PC this entry was set up for.
         if response_json.get("serial_number") != entry.unique_id:
             raise ConfigEntryNotReady(
-                f"Another device answers at {url}, not the HASS.Agent this entry was set up for"
+                f"Another device answers at {url}, not the UmbralBridge this entry was set up for"
             )
 
         update_device_info(hass, entry, response_json)
@@ -1380,9 +1380,9 @@ async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool
 
             hass.data[DOMAIN][entry.entry_id]["apis"] = apis
             if cached != apis:
-                hass.async_create_background_task(handle_apis_changed(hass, entry, apis), "hass.agent-mqtt")
+                hass.async_create_background_task(handle_apis_changed(hass, entry, apis), "umbral.bridge-mqtt")
             else:
-                hass.async_create_background_task(handle_apis_changed(hass, entry, apis), "hass.agent-mqtt-refresh")
+                hass.async_create_background_task(handle_apis_changed(hass, entry, apis), "umbral.bridge-mqtt-refresh")
 
         @callback
         def service_updated(message: ReceiveMessage) -> None:
@@ -1429,7 +1429,7 @@ async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool
                 cached_apis = entry_data.get("apis", {})
                 hass.async_create_background_task(
                     handle_apis_changed(hass, entry, cached_apis),
-                    "hass.agent-service",
+                    "umbral.bridge-service",
                 )
 
         @callback
@@ -1489,27 +1489,27 @@ async def _upstream_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool
             sub_state,
             {
                 f"{entry.unique_id}-apis": {
-                    "topic": f"hass.agent/devices/{topic_id}",
+                    "topic": f"umbral.bridge/devices/{topic_id}",
                     "msg_callback": updated,
                     "qos": 0,
                 },
                 f"{entry.unique_id}-service": {
-                    "topic": f"hass.agent/system/{topic_id}/state",
+                    "topic": f"umbral.bridge/system/{topic_id}/state",
                     "msg_callback": service_updated,
                     "qos": 0,
                 },
                 f"{entry.unique_id}-persistent-notification": {
-                    "topic": f"hass.agent/persistent_notification/{topic_id}",
+                    "topic": f"umbral.bridge/persistent_notification/{topic_id}",
                     "msg_callback": device_notification,
                     "qos": 0,
                 },
                 f"{entry.unique_id}-availability": {
-                    "topic": f"hass.agent/devices/{topic_id}/availability",
+                    "topic": f"umbral.bridge/devices/{topic_id}/availability",
                     "msg_callback": availability_updated,
                     "qos": 1,
                 },
                 f"{entry.unique_id}-update": {
-                    "topic": f"hass.agent/update/{topic_id}/state",
+                    "topic": f"umbral.bridge/update/{topic_id}/state",
                     "msg_callback": update_state_updated,
                     "qos": 0,
                 },
@@ -1545,7 +1545,7 @@ async def _upstream_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
     if entry.data.get(CONF_URL) is None and not entry.data.get(CONF_HA_API, False):
         try:
-            await mqtt.async_publish(hass, f"hass.agent/integration/{entry.unique_id}", "", qos=0, retain=True)
+            await mqtt.async_publish(hass, f"umbral.bridge/integration/{entry.unique_id}", "", qos=0, retain=True)
         except HomeAssistantError:
             # No broker right now: a stale retained message is harmless, the agent
             # only reads it while the device is set up here.
@@ -1627,14 +1627,14 @@ async def _upstream_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> boo
 
 
 async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up hass_agent integration."""
+    """Set up umbral_bridge integration."""
 
     _logger.debug("integration setup start")
 
     hass.data.setdefault(DOMAIN, {})
 
     # --- HA API WebSocket auto-discovery ---
-    # When an agent connects via HA API and fires hass_agent_device_update,
+    # When an agent connects via HA API and fires umbral_bridge_device_update,
     # automatically start a config flow if the device isn't known yet.
     @callback
     def _ws_auto_discover(event) -> None:
@@ -1653,7 +1653,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             if entry.unique_id == serial_number:
                 return
 
-        _logger.info("discovered new HASS.Agent device via HA API: %s", serial_number)
+        _logger.info("discovered new UmbralBridge device via HA API: %s", serial_number)
         hass.async_create_task(
             hass.config_entries.flow.async_init(
                 DOMAIN,
@@ -1662,7 +1662,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         )
 
-    hass.bus.async_listen("hass_agent_device_update", _ws_auto_discover)
+    hass.bus.async_listen("umbral_bridge_device_update", _ws_auto_discover)
 
     # The HA API commands for a PC with a user of its own (not an administrator).
     ws_commands.async_register(hass)
@@ -1695,7 +1695,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ]
         if len(matches) > 1:
             raise HomeAssistantError(
-                f"more than one HASS.Agent device is called {device_name}; rename one of them in the Windows app"
+                f"more than one UmbralBridge device is called {device_name}; rename one of them in the Windows app"
             )
         return matches[0] if matches else None
 
@@ -1734,9 +1734,9 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
         if not ha_api_only:
             topic = (
-                f"hass.agent/system/{serial_number}/cmd"
+                f"umbral.bridge/system/{serial_number}/cmd"
                 if should_route_to_system_service(device_name, command, restart_cancel)
-                else f"hass.agent/buttons/{serial_number}/cmd"
+                else f"umbral.bridge/buttons/{serial_number}/cmd"
             )
 
             await mqtt.async_publish(
@@ -1748,7 +1748,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
 
         # Also fire on the event bus for WebSocket transport.
-        hass.bus.async_fire("hass_agent_command", {
+        hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": serial_number,
             "command_type": "button_command",
             "payload": payload,
@@ -1774,7 +1774,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             try:
                 await mqtt.async_publish(
                     hass,
-                    f"hass.agent/buttons/{serial_number}/cmd",
+                    f"umbral.bridge/buttons/{serial_number}/cmd",
                     json.dumps(payload),
                     qos=0,
                     retain=False,
@@ -1783,7 +1783,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 # The broker being away must not keep the command from the HA API transport.
                 _logger.debug("set_app_volume not sent over MQTT: %s", err)
 
-        hass.bus.async_fire("hass_agent_command", {
+        hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": serial_number,
             "command_type": "button_command",
             "target": "app",
@@ -1828,7 +1828,7 @@ async def _upstream_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             # The older way of giving the fields above, kept for existing automations.
             vol.Optional(ATTR_DATA, default={}): dict,
         },
-        func="async_send_hass_agent_notification",
+        func="async_send_umbral_bridge_notification",
     )
 
     hass.services.async_register(

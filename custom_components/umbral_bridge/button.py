@@ -1,4 +1,4 @@
-"""Button platform for HASS.Agent system commands."""
+"""Button platform for UmbralBridge system commands."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> bool:
-    """Set up HASS.Agent command buttons from a config entry."""
+    """Set up UmbralBridge command buttons from a config entry."""
     device = async_get_agent_device(hass, entry)
 
     if device is None:
@@ -247,16 +247,16 @@ async def async_send_system_command(
 
     if not hass.data.get(DOMAIN, {}).get(entry_id, {}).get("ha_api_only", False):
         topic = (
-            f"hass.agent/system/{serial_number}/cmd"
+            f"umbral.bridge/system/{serial_number}/cmd"
             if use_service
-            else f"hass.agent/buttons/{serial_number}/cmd"
+            else f"umbral.bridge/buttons/{serial_number}/cmd"
         )
         await mqtt.async_publish(hass, topic, json.dumps(payload), qos=0, retain=False)
 
     # Also fire on the event bus for WebSocket transport. MQTT picks a side by topic;
     # over the WebSocket both the app and the service see the same event, so name the
     # one that should act on it.
-    hass.bus.async_fire("hass_agent_command", {
+    hass.bus.async_fire("umbral_bridge_command", {
         "serial_number": serial_number,
         "command_type": "button_command",
         "target": "service" if use_service else "app",
@@ -319,13 +319,13 @@ class HassAgentUpdateCheckButton(ButtonEntity):
 
         if not entry_data.get("ha_api_only", False):
             topic = (
-                f"hass.agent/system/{self._serial_number}/cmd"
+                f"umbral.bridge/system/{self._serial_number}/cmd"
                 if use_service
-                else f"hass.agent/buttons/{self._serial_number}/cmd"
+                else f"umbral.bridge/buttons/{self._serial_number}/cmd"
             )
             await mqtt.async_publish(self.hass, topic, json.dumps(payload), qos=0, retain=False)
 
-        self.hass.bus.async_fire("hass_agent_command", {
+        self.hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": self._serial_number,
             "command_type": "button_command",
             "target": "service" if use_service else "app",
@@ -334,7 +334,7 @@ class HassAgentUpdateCheckButton(ButtonEntity):
 
 
 class HassAgentCommandButton(ButtonEntity):
-    """HASS.Agent command button."""
+    """UmbralBridge command button."""
 
     _attr_has_entity_name = True
 
@@ -406,7 +406,7 @@ class HassAgentCommandButton(ButtonEntity):
         self.async_write_ha_state()
 
     async def async_press(self) -> None:
-        """Send the command to the HASS.Agent Companion."""
+        """Send the command to the UmbralBridge Companion."""
         if not self.available:
             return
 
@@ -422,7 +422,7 @@ class HassAgentCommandButton(ButtonEntity):
 class HassAgentCustomCommandButton(ButtonEntity):
     """A user-defined custom command exposed as a button.
 
-    HASS.Agent only advertises the id and name; pressing the button asks the
+    UmbralBridge only advertises the id and name; pressing the button asks the
     Companion to run the command the user defined for that id — Home Assistant
     never sends the underlying program or script.
     """
@@ -443,8 +443,8 @@ class HassAgentCustomCommandButton(ButtonEntity):
         self._serial_number = unique_id
         self._command_id = command_id
         self._attr_name = name
-        self._command_topic = f"hass.agent/buttons/{unique_id}/cmd"
-        self._service_command_topic = f"hass.agent/system/{unique_id}/cmd"
+        self._command_topic = f"umbral.bridge/buttons/{unique_id}/cmd"
+        self._service_command_topic = f"umbral.bridge/system/{unique_id}/cmd"
         self._attr_unique_id = f"button_{unique_id}_customcmd_{command_id}"
         self._attr_device_info = DeviceInfo(
             identifiers=device.identifiers,
@@ -506,7 +506,7 @@ class HassAgentCustomCommandButton(ButtonEntity):
             )
 
         # See async_send_system_command: the WebSocket needs the target named.
-        self.hass.bus.async_fire("hass_agent_command", {
+        self.hass.bus.async_fire("umbral_bridge_command", {
             "serial_number": self._serial_number,
             "command_type": "button_command",
             "target": "service" if use_service else "app",

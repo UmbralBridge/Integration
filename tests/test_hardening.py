@@ -16,18 +16,18 @@ from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.hass_agent.config_flow import (
+from custom_components.umbral_bridge.config_flow import (
     _async_report_client_version,
     _parse_version,
     valid_serial,
 )
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN, MIGRATION_GUIDE_URL
-from custom_components.hass_agent.event import own_device
-from custom_components.hass_agent.notify import _prepare_image
-from custom_components.hass_agent.update import HassAgentUpdate
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN, MIGRATION_GUIDE_URL
+from custom_components.umbral_bridge.event import own_device
+from custom_components.umbral_bridge.notify import _prepare_image
+from custom_components.umbral_bridge.update import HassAgentUpdate
 
 SERIAL = "0123456789abcdef0123456789abcdef"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.9.1"}
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.9.1"}
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def expected_lingering_timers() -> bool:
     ],
 )
 async def test_other_paths_are_not_signed(hass: HomeAssistant, image: str) -> None:
-    with patch("custom_components.hass_agent.notify.async_sign_path") as sign:
+    with patch("custom_components.umbral_bridge.notify.async_sign_path") as sign:
         prepared = _prepare_image(hass, {"image": image, "style": "toast"})
 
     sign.assert_not_called()
@@ -63,7 +63,7 @@ async def test_other_paths_are_not_signed(hass: HomeAssistant, image: str) -> No
     ["/local/doorbell.jpg", "/media/local/cam.png", "/api/camera_proxy/camera.front?width=640", "image.snapshot"],
 )
 async def test_picture_paths_are_signed(hass: HomeAssistant, image: str) -> None:
-    with patch("custom_components.hass_agent.notify.async_sign_path", return_value="/signed") as sign:
+    with patch("custom_components.umbral_bridge.notify.async_sign_path", return_value="/signed") as sign:
         prepared = _prepare_image(hass, {"image": image})
 
     sign.assert_called_once()
@@ -132,11 +132,11 @@ async def test_a_version_that_cannot_be_read_leaves_the_notice_as_it_is(hass: Ho
 
 def _discovery(topic_serial: str, serial: str = SERIAL, name: str = "MY-PC") -> MqttServiceInfo:
     return MqttServiceInfo(
-        topic=f"hass.agent/devices/{topic_serial}",
+        topic=f"umbral.bridge/devices/{topic_serial}",
         payload=json.dumps({"serial_number": serial, "device": {**DEVICE, "name": name}, "apis": {}}),
         qos=0,
         retain=True,
-        subscribed_topic="hass.agent/devices/#",
+        subscribed_topic="umbral.bridge/devices/#",
         timestamp=0,
     )
 
@@ -154,11 +154,11 @@ async def test_pc_on_the_old_client_is_sent_to_the_switching_guide(hass: HomeAss
     # The old client publishes under its device name, not its serial number (a GUID).
     serial = "9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f"
     info = MqttServiceInfo(
-        topic="hass.agent/devices/MY-PC",
+        topic="umbral.bridge/devices/MY-PC",
         payload=json.dumps({"serial_number": serial, "device": {**DEVICE, "sw_version": "2.2.1"}, "apis": {}}),
         qos=0,
         retain=True,
-        subscribed_topic="hass.agent/devices/#",
+        subscribed_topic="umbral.bridge/devices/#",
         timestamp=0,
     )
 
@@ -174,11 +174,11 @@ async def test_pc_on_the_old_client_is_sent_to_the_switching_guide(hass: HomeAss
 
 async def test_old_client_payload_without_a_serial_is_ignored(hass: HomeAssistant, mqtt_mock) -> None:
     info = MqttServiceInfo(
-        topic="hass.agent/devices/MY-PC",
+        topic="umbral.bridge/devices/MY-PC",
         payload=json.dumps({"serial_number": "not a serial!", "device": {**DEVICE, "sw_version": "2.2.1"}, "apis": {}}),
         qos=0,
         retain=True,
-        subscribed_topic="hass.agent/devices/#",
+        subscribed_topic="umbral.bridge/devices/#",
         timestamp=0,
     )
 
@@ -198,11 +198,11 @@ async def test_payload_on_another_pcs_topic_reports_no_version(hass: HomeAssista
     if seeded:
         registry.async_get_or_create(DOMAIN, f"client_version_{SERIAL}", is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING, translation_key="outdated_client")
     info = MqttServiceInfo(
-        topic="hass.agent/devices/attacker",
+        topic="umbral.bridge/devices/attacker",
         payload=json.dumps({"serial_number": SERIAL, "device": {**DEVICE, "sw_version": version}, "apis": {}}),
         qos=0,
         retain=True,
-        subscribed_topic="hass.agent/devices/#",
+        subscribed_topic="umbral.bridge/devices/#",
         timestamp=0,
     )
 
@@ -333,7 +333,7 @@ def test_event_names_its_own_device() -> None:
 @pytest.mark.parametrize(
     ("url", "shown"),
     [
-        ("https://github.com/genio720/HASS.Agent.NET10/releases/tag/v10.9.1", True),
+        ("https://github.com/UmbralBridge/Companion/releases/tag/v10.9.1", True),
         ("https://github.com/v1k70rk4/HASS.Agent.NET10/releases/tag/v10.9.1", False),
         ("javascript:alert(1)", False),
         ("https://github.com.evil.example/x", False),
@@ -350,7 +350,7 @@ def test_release_link_only_to_github(url, shown: bool) -> None:
 # --- the local HTTP API -----------------------------------------------------------------------------
 
 async def test_notification_is_not_sent_to_another_device(hass: HomeAssistant, aioclient_mock) -> None:
-    from custom_components.hass_agent.notify import HassAgentNotifyEntity
+    from custom_components.umbral_bridge.notify import HassAgentNotifyEntity
 
     url = "http://192.168.1.20:5115"
     aioclient_mock.get(f"{url}/info", json={"serial_number": "ffffffffffffffffffffffffffffffff"})
@@ -360,13 +360,13 @@ async def test_notification_is_not_sent_to_another_device(hass: HomeAssistant, a
     entity = HassAgentNotifyEntity(hass, entry, "MY-PC", "MY-PC")
     entity.hass = hass
 
-    await entity.async_send_hass_agent_notification("Hello")
+    await entity.async_send_umbral_bridge_notification("Hello")
 
     assert [(method, str(called)) for method, called, *_ in aioclient_mock.mock_calls] == [("GET", f"{url}/info")]
 
 
 async def test_identity_check_does_not_follow_a_redirect(hass: HomeAssistant, aioclient_mock) -> None:
-    from custom_components.hass_agent.notify import HassAgentNotifyEntity
+    from custom_components.umbral_bridge.notify import HassAgentNotifyEntity
 
     url = "http://192.168.1.20:5115"
     aioclient_mock.get(f"{url}/info", status=302, headers={"Location": "http://192.168.1.30:5115/info"})
@@ -376,13 +376,13 @@ async def test_identity_check_does_not_follow_a_redirect(hass: HomeAssistant, ai
     entity = HassAgentNotifyEntity(hass, entry, "MY-PC", "MY-PC")
     entity.hass = hass
 
-    await entity.async_send_hass_agent_notification("Hello")
+    await entity.async_send_umbral_bridge_notification("Hello")
 
     assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET"]
 
 
 async def test_notification_goes_to_its_own_pc(hass: HomeAssistant, aioclient_mock) -> None:
-    from custom_components.hass_agent.notify import HassAgentNotifyEntity
+    from custom_components.umbral_bridge.notify import HassAgentNotifyEntity
 
     url = "http://192.168.1.20:5115"
     aioclient_mock.get(f"{url}/info", json={"serial_number": SERIAL})
@@ -392,7 +392,7 @@ async def test_notification_goes_to_its_own_pc(hass: HomeAssistant, aioclient_mo
     entity = HassAgentNotifyEntity(hass, entry, "MY-PC", "MY-PC")
     entity.hass = hass
 
-    await entity.async_send_hass_agent_notification("Hello")
+    await entity.async_send_umbral_bridge_notification("Hello")
 
     assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET", "POST"]
 

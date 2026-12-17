@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiohttp import WSServerHandshakeError, web
 from aiohttp.test_utils import TestClient, TestServer
 
-COMPONENT = Path(__file__).resolve().parents[1] / "custom_components/hass_agent"
+COMPONENT = Path(__file__).resolve().parents[1] / "custom_components/umbral_bridge"
 
 
 def load(name):
@@ -23,7 +23,7 @@ def load(name):
 
 
 with patch.dict(sys.modules, {
-    "test_device.const": SimpleNamespace(DOMAIN="hass_agent"),
+    "test_device.const": SimpleNamespace(DOMAIN="umbral_bridge"),
     "homeassistant.components": MagicMock(),
     "homeassistant.components.http": SimpleNamespace(HomeAssistantView=object, StaticPathConfig=object),
     "homeassistant.helpers.discovery": MagicMock(),
@@ -62,7 +62,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ok["supports_rule_names"])
         self.device = ok["device"]
         self.secret = ok["credential"]
-        self.report = dict(type="hass_agent/private", id=1, op="report", device=self.device,
+        self.report = dict(type="umbral_bridge/private", id=1, op="report", device=self.device,
                            unlocked=True, activity="playing", power="awake", display="on",
                            window="Document", media="Film")
         return ws
@@ -190,7 +190,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
     async def test_only_admin_can_remove_restored_unlinked_sensor_after_recheck(self):
         await self.pair()
         entries = {
-            key: SimpleNamespace(entity_id=key, unique_id=private.sensor_id(device), platform="hass_agent")
+            key: SimpleNamespace(entity_id=key, unique_id=private.sensor_id(device), platform="umbral_bridge")
             for key, device in (("sensor.old", "unlinked"), ("sensor.paired", self.device),
                                 ("sensor.online", "online"), ("sensor.other", "other"))
         }
@@ -200,7 +200,7 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
             state="awake" if key == "sensor.online" else "unavailable", attributes={"restored": True}))
         with patch.dict(sys.modules, {
             "homeassistant.helpers": SimpleNamespace(entity_registry=SimpleNamespace(async_get=lambda _: registry)),
-            "test_device.const": SimpleNamespace(DOMAIN="hass_agent"),
+            "test_device.const": SimpleNamespace(DOMAIN="umbral_bridge"),
         }):
             self.owner.is_admin = False
             with self.assertRaises(PermissionError):

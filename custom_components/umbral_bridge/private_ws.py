@@ -17,8 +17,8 @@ from .private_access import (
     POWER_EVENTS, CommandPending, MediaUnavailable, device_report, handle_private, open_device, power_report,
 )
 
-KEY = "hass_agent.private"
-CARD_URL = "/hass_agent/private-pc-card.js"
+KEY = "umbral_bridge.private"
+CARD_URL = "/umbral_bridge/umbral-bridge-card.js"
 IDENTIFIER = vol.All(str, vol.Match(r"^[a-f0-9]{32}\Z"))
 TITLE = vol.All(str, vol.Length(max=512))
 
@@ -35,7 +35,7 @@ POWER_REPORT = vol.Schema({
     vol.Optional("uptime_seconds"): vol.All(int, vol.Range(min=0, max=2**32 - 1)),
 })
 REPORT = vol.Schema({
-    "type": "hass_agent/private",
+    "type": "umbral_bridge/private",
     "op": "report",
     "device": IDENTIFIER,
     "id": vol.All(int, vol.Range(min=1)),
@@ -70,8 +70,8 @@ REPORT = vol.Schema({
 class DeviceView(HomeAssistantView):
     """Dedicated native client socket. Authenticate the first frame instead of an HA user."""
 
-    url = "/api/hass_agent/device"
-    name = "api:hass_agent:device"
+    url = "/api/umbral_bridge/device"
+    name = "api:umbral_bridge:device"
     requires_auth = False
 
     def __init__(self, hass):
@@ -144,7 +144,7 @@ class DeviceView(HomeAssistantView):
 async def async_register(hass, config):
     """Keep the private registry outside config entries and the entity registry."""
     # Serve only the bundled module. Private data stays on the authenticated socket.
-    card = Path(__file__).with_name("private-pc-card.js")
+    card = Path(__file__).with_name("umbral-bridge-card.js")
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(card), cache_headers=False)]
     )
@@ -186,7 +186,7 @@ async def async_set_enabled(hass, enabled):
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "hass_agent/private",
+        vol.Required("type"): "umbral_bridge/private",
         vol.Required("op"): vol.In(("start", "start_power", "cancel_pairing", "pair", "list", "choices", "grant", "read", "request", "report", "forget", "sharing", "rename", "automation", "orphan_sensors", "remove_orphan")),
         vol.Optional("entity_id"): vol.All(str, vol.Length(max=255)),
         vol.Optional("device"): IDENTIFIER,

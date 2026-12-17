@@ -27,7 +27,7 @@ from pytest_homeassistant.common import (
     async_get_device_automations,
 )
 
-from custom_components.hass_agent.const import (
+from custom_components.umbral_bridge.const import (
     CONF_HA_API,
     CONF_MEDIA_PLAYER_POWER,
     CONF_MEDIA_PLAYER_SERVICE_STATE,
@@ -41,7 +41,7 @@ from custom_components.hass_agent.const import (
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 ENTITY_ID = "media_player.my_pc"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.9.2"}
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.9.2"}
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ async def pc(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
 
 
 def _announce(hass: HomeAssistant, commands: list[str]) -> None:
-    hass.bus.async_fire("hass_agent_device_update", {
+    hass.bus.async_fire("umbral_bridge_device_update", {
         "serial_number": SERIAL,
         "device": DEVICE,
         "apis": {
@@ -95,7 +95,7 @@ async def _report(hass: HomeAssistant, entry: MockConfigEntry, commands: list[st
     _announce(hass, commands)
     await hass.async_block_till_done(wait_background_tasks=True)
     hass.data[DOMAIN][entry.entry_id]["app_online"] = True
-    async_dispatcher_send(hass, f"hass_agent_media_state_{entry.entry_id}", {"state": "idle", "volume": 20})
+    async_dispatcher_send(hass, f"umbral_bridge_media_state_{entry.entry_id}", {"state": "idle", "volume": 20})
     await hass.async_block_till_done()
 
 
@@ -124,7 +124,7 @@ async def test_a_silent_pc_is_off_and_can_be_turned_on(hass: HomeAssistant, pc: 
 
 async def test_closed_app_on_a_running_pc_is_unavailable(hass: HomeAssistant, pc: MockConfigEntry) -> None:
     await _set_options(hass, pc, **{CONF_MEDIA_PLAYER_POWER: True})
-    hass.bus.async_fire("hass_agent_service_update", {"serial_number": SERIAL, "status": {"online": True}})
+    hass.bus.async_fire("umbral_bridge_service_update", {"serial_number": SERIAL, "status": {"online": True}})
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
 
@@ -168,13 +168,13 @@ async def test_the_service_shuts_down_a_pc_whose_app_is_closed(hass: HomeAssista
         CONF_MEDIA_PLAYER_TURN_OFF: "shutdown",
     })
     hass.data[DOMAIN][pc.entry_id]["app_online"] = False
-    hass.bus.async_fire("hass_agent_service_update", {
+    hass.bus.async_fire("umbral_bridge_service_update", {
         "serial_number": SERIAL,
         "status": {"online": True, "commands": [{"name": "shutdown"}]},
     })
     await hass.async_block_till_done()
 
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
     await hass.services.async_call("media_player", "turn_off", {ATTR_ENTITY_ID: ENTITY_ID}, blocking=True)
     sent = [event.data for event in commands if event.data.get("command_type") == "button_command"]
     assert [(event["target"], event["payload"]["command"]) for event in sent] == [("service", "shutdown")]
@@ -212,7 +212,7 @@ async def test_turn_off_runs_the_chosen_command(hass: HomeAssistant, pc: MockCon
     await _report(hass, pc, ["sleep"])
     assert hass.states.get(ENTITY_ID).state == MediaPlayerState.IDLE
 
-    commands = async_capture_events(hass, "hass_agent_command")
+    commands = async_capture_events(hass, "umbral_bridge_command")
     await hass.services.async_call("media_player", "turn_off", {ATTR_ENTITY_ID: ENTITY_ID}, blocking=True)
     sent = [event.data for event in commands if event.data.get("command_type") == "button_command"]
     assert sent == [{

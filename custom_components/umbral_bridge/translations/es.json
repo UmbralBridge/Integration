@@ -11,7 +11,7 @@
         "description": "¿Quieres iniciar la configuración?"
       },
       "local_api": {
-        "title": "API HTTP local de HASS.Agent .NET10",
+        "title": "API HTTP local de UmbralBridge",
         "description": "Se añadirá el dispositivo a Home Assistant mediante la API HTTP local. Esta conexión solo admite notificaciones. Para usar todas las funciones, elige MQTT o la API de Home Assistant.",
         "data": {
           "host": "Servidor",
@@ -22,7 +22,7 @@
       },
       "ha_api_info": {
         "title": "Conectar mediante la API de Home Assistant",
-        "description": "Comprueba que HASS.Agent .NET10 esté en ejecución en el PC y que la conexión seleccionada sea **HA API**.\n\nAbre la aplicación, ve a **Danger Zone** y pulsa **Republish discovery**, o reinicia la aplicación.\n\nA continuación, pulsa **Enviar** aquí para añadir el PC."
+        "description": "Comprueba que UmbralBridge esté en ejecución en el PC y que la conexión seleccionada sea **HA API**.\n\nAbre la aplicación, ve a **Danger Zone** y pulsa **Republish discovery**, o reinicia la aplicación.\n\nA continuación, pulsa **Enviar** aquí para añadir el PC."
       },
       "switch_to_mqtt": {
         "title": "Cambiar a MQTT",
@@ -43,9 +43,9 @@
     },
     "abort": {
       "already_configured": "El dispositivo ya está configurado.",
-      "legacy_client": "Este PC usa el cliente original de HASS.Agent, incompatible con esta integración. Para cambiar a HASS.Agent .NET10, consulta el aviso en Ajustes → Reparaciones.",
+      "legacy_client": "Este PC usa el cliente original de UmbralBridge, incompatible con esta integración. Para cambiar a UmbralBridge, consulta el aviso en Ajustes → Reparaciones.",
       "switched_to_mqtt": "El PC ahora usa MQTT.",
-      "not_supported": "El mensaje está incompleto o no procede de un cliente HASS.Agent .NET10.",
+      "not_supported": "El mensaje está incompleto o no procede de un cliente UmbralBridge.",
       "user_approved": "El PC ya puede conectarse como {user}."
     }
   },
@@ -67,7 +67,7 @@
           "media_player_turn_off": "Elige el script de abajo o un comando que ejecutará el PC. El apagado espera 60 segundos, igual que al pulsar el botón. Debes habilitar el comando en la aplicación de Windows.",
           "media_player_turn_off_script": "Se ejecuta si eliges Script como acción de apagado. Recibe las mismas variables que el script de encendido."
         },
-        "title": "Configurar HASS.Agent .NET10"
+        "title": "Configurar UmbralBridge"
       }
     },
     "error": {
@@ -80,7 +80,7 @@
       "notifications_event": "Al pulsar una acción específica de una notificación (evento)",
       "turn_on": "Se solicitó el encendido (reproductor multimedia)",
       "turn_off": "Se solicitó el apagado (reproductor multimedia)",
-      "update_available": "Hay una nueva versión de HASS.Agent disponible"
+      "update_available": "Hay una nueva versión de UmbralBridge disponible"
     }
   },
   "entity": {
@@ -396,12 +396,12 @@
       }
     },
     "legacy_client": {
-      "title": "{name} usa la versión antigua de HASS.Agent",
-      "description": "**{name}** usa HASS.Agent {version}, el cliente original de Windows. Esta integración requiere **HASS.Agent .NET10**, por lo que no se añadió el PC. No se hicieron cambios en el equipo.\n\nTienes dos opciones.\n\n- **Cambiar el PC a HASS.Agent .NET10** (recomendado). Se instala como programa independiente. En **Más información** encontrarás los pasos y los datos que se pueden migrar. Cuando se ejecute el nuevo cliente, desaparecerá este aviso y se volverá a detectar el PC.\n- **Conservar el cliente antiguo por ahora** y volver a la última versión compatible de la integración. En Marketplace (HACS en versiones de Home Assistant anteriores a 2026.11), abre *HASS.Agent .NET10 Integration*, selecciona *Volver a descargar* y elige `v3.0.2`. Esa versión sigue siendo compatible, aunque ya no recibe mantenimiento.\n\nSi tienes problemas con el cambio, consulta el [registro de incidencias]({issue_url})."
+      "title": "{name} usa la versión antigua de UmbralBridge",
+      "description": "**{name}** usa UmbralBridge {version}, el cliente original de Windows. Esta integración requiere **UmbralBridge**, por lo que no se añadió el PC. No se hicieron cambios en el equipo.\n\nTienes dos opciones.\n\n- **Cambiar el PC a UmbralBridge** (recomendado). Se instala como programa independiente. En **Más información** encontrarás los pasos y los datos que se pueden migrar. Cuando se ejecute el nuevo cliente, desaparecerá este aviso y se volverá a detectar el PC.\n- **Conservar el cliente antiguo por ahora** y volver a la última versión compatible de la integración. En Marketplace (HACS en versiones de Home Assistant anteriores a 2026.11), abre *UmbralBridge Integration*, selecciona *Volver a descargar* y elige `v3.0.2`. Esa versión sigue siendo compatible, aunque ya no recibe mantenimiento.\n\nSi tienes problemas con el cambio, consulta el [registro de incidencias]({issue_url})."
     },
     "outdated_client": {
-      "title": "{name} necesita una versión más reciente de HASS.Agent .NET10",
-      "description": "**{name}** usa HASS.Agent .NET10 {version}. Esta integración requiere la versión **{minimum}** o posterior. Algunas funciones estarán deshabilitadas hasta que actualices el cliente de Windows. Consulta **Más información**. Este aviso desaparecerá tras la actualización."
+      "title": "{name} necesita una versión más reciente de UmbralBridge",
+      "description": "**{name}** usa UmbralBridge {version}. Esta integración requiere la versión **{minimum}** o posterior. Algunas funciones estarán deshabilitadas hasta que actualices el cliente de Windows. Consulta **Más información**. Este aviso desaparecerá tras la actualización."
     }
   },
   "services": {

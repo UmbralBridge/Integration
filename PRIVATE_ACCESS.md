@@ -1,17 +1,11 @@
-# Private access (preview)
+# UmbralBridge setup
 
-Use a matching Windows build with device pairing support on a test instance of Home Assistant 2026.6 or newer. Back up your configuration first. This fork shares the upstream `hass_agent` domain. Do not install both together. Live pairing and PC control still need testing.
-
-## Install from the Marketplace
-
-After the matching release is published, open **Settings > Marketplace > Add from link** and enter `https://github.com/genio720/HASS.Agent.NET10-Integration`. Connect GitHub when prompted and choose **Integration** if asked. This is a custom repository. The v10.15.0-beta.1 release predates device credentials. Update the integration before Windows. The default branch `main` tracks the conventional upstream integration. Do not install that branch for private access.
-
-If the beta is unavailable, use the release archive instead. Extract it to an empty directory and copy only `custom_components/hass_agent` into the configuration's `custom_components` directory. The card ships inside that directory. Remove any old dashboard resource pointing to `/local/private-pc-card.js` to avoid loading a stale copy.
+Use Home Assistant 2026.6 or newer. Back up your configuration, install custom_components/umbral_bridge from this project and restart Home Assistant. Pair the PC and sessions again. Recreate the dashboard card and review automation targets.
 
 ## Setup
 
-1. Restart Home Assistant and add **HASS.Agent .NET10 Integration (private)** under Devices & services. An existing empty `hass_agent:` YAML section can also load the private channel. Use a single setup method.
-2. Reload the browser after setup. Add **HASS.Agent · Private PCs** from the dashboard card picker or add a manual card with `type: custom:private-pc-card`. The integration registers the module automatically. The card configuration contains no credentials. If old controls persist, reload the page without cache and check for an obsolete manual dashboard resource.
+1. Restart Home Assistant and add **UmbralBridge** under Devices & services. An existing empty `umbral_bridge:` YAML section can also load the private channel. Use a single setup method.
+2. Reload the browser after setup. Add **UmbralBridge · Private PCs** from the dashboard card picker or add a manual card with `type: custom:umbral-bridge-card`. The integration registers the module automatically. The card configuration contains no credentials. If old controls persist, reload the page without cache and check for an obsolete manual dashboard resource.
 3. Sign in with your usual Home Assistant account and choose **Pair my session**. Use **Copy** or select the code manually. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Save and connect on startup** for persistent pairing. No Home Assistant account token is needed.
 4. Use the same account to manage the PC. **Unpair** revokes the credential, including on the next report of an open connection. Without a saved credential, unpair the previous entry and generate a new code after stopping the session. A new pairing creates a new device ID. Review any automations that reference the old sensor.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
@@ -46,7 +40,7 @@ The same account can pair multiple PCs. Complete each pairing before generating 
 
 By default only the owner sees the private name and the connection IP. The new device socket uses the client address resolved by Home Assistant, which may reflect a proxy or VPN. It can change or be identical across PCs. It is never used for identity or access checks. The integration keeps the IP in memory until the activity report expires. Publishing either field can expose it in history. Older account-based clients do not report a connection IP on this channel.
 
-The card reads private replies every two seconds. Windows sends titles over WSS unless disabled in **Privacy and local rules**. The private registry stores device IDs, account IDs, names, grants and automation permissions. Activity sharing is off by default. The native client connects to `/api/hass_agent/device` over WSS. The first frame exchanges the code for a random 256-bit credential, or resumes a pairing. Only a SHA-256 digest is persisted on the server. The device can report its own status and receive authorized actions. Dashboard requests still use the authenticated Home Assistant WebSocket.
+The card reads private replies every two seconds. Windows sends titles over WSS unless disabled in **Privacy and local rules**. The private registry stores device IDs, account IDs, names, grants and automation permissions. Activity sharing is off by default. The native client connects to `/api/umbral_bridge/device` over WSS. The first frame exchanges the code for a random 256-bit credential, or resumes a pairing. Only a SHA-256 digest is persisted on the server. The device can report its own status and receive authorized actions. Dashboard requests still use the authenticated Home Assistant WebSocket.
 
 Older beta clients can still use the separate transport account. When migrating, unpair the old PC, revoke the old account token in Home Assistant and pair again. Legacy entries cannot start conventional transports. Remove the old Windows service before upgrading. Stop any other publishers separately. Previously recorded history and retained MQTT messages are unaffected.
 
@@ -85,7 +79,7 @@ With multiple sessions, the owner can select a player on each card. The list con
 
 For example, after the idle timeout with music excluded, the sensor can be `idle` with `in_use: false`, `media_playing: true`, `media_type: music` and `media_counts_as_activity: false`. Existing playback rules also detect excluded music. Review any automations that use these rules to infer presence.
 
-Enable each command separately to use `hass_agent.private_command` with `device` (full ID under Connection details) and `action` (`play_pause` or `lock`). An automation without a user context can issue an enabled command. Calls with a user context additionally need that user's PC permission. Check who can edit or trigger automations. A successful call queues the command for up to five seconds and does not confirm execution.
+Enable each command separately to use `umbral_bridge.private_command` with `device` (full ID under Connection details) and `action` (`play_pause` or `lock`). An automation without a user context can issue an enabled command. Calls with a user context additionally need that user's PC permission. Check who can edit or trigger automations. A successful call queues the command for up to five seconds and does not confirm execution.
 
 With all three coarse fields selected the state is `active`, `playing`, `held`, `grace`, `idle`, `locked`, `unknown`, `suspending`, `resuming`, `shutting_down` or `offline`. Attributes are `in_use` (true, false or null), `monitor_power_state` and `power_state`. A missing report for eight seconds means offline with unknown power. Windows may suspend or shut down before the transition reaches the server. Shutdown includes restart and suspend may include hibernation. Neither is proof of a completed power change.
 

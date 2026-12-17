@@ -1,4 +1,4 @@
-"""Shared entity helpers for HASS.Agent."""
+"""Shared entity helpers for UmbralBridge."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def async_get_agent_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.Device
 
 def availability_signal(entry_id: str) -> str:
     """Dispatcher signal carrying the device online/offline state."""
-    return f"hass_agent_availability_{entry_id}"
+    return f"umbral_bridge_availability_{entry_id}"
 
 
 class HassAgentAvailableEntity:

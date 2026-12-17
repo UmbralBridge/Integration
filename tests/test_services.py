@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 
-from custom_components.hass_agent.const import DOMAIN
+from custom_components.umbral_bridge.const import DOMAIN
 
 
 @pytest.fixture

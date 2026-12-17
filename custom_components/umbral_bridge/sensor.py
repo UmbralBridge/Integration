@@ -1,4 +1,4 @@
-"""Sensor platform for HASS.Agent system metrics."""
+"""Sensor platform for UmbralBridge system metrics."""
 
 from __future__ import annotations
 
@@ -385,7 +385,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> bool:
-    """Set up HASS.Agent system metric sensors from a config entry."""
+    """Set up UmbralBridge system metric sensors from a config entry."""
     device = async_get_agent_device(hass, entry)
 
     if device is None:
@@ -466,7 +466,7 @@ def _advertises(source: object, list_key: str, wanted: str, id_key: str) -> bool
 
 
 class HassAgentSystemSensor(HassAgentAvailableEntity, SensorEntity):
-    """HASS.Agent system metric sensor."""
+    """UmbralBridge system metric sensor."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -601,7 +601,7 @@ class HassAgentSystemSensor(HassAgentAvailableEntity, SensorEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-state": {
-                        "topic": f"hass.agent/sensors/{self._topic_id}/state",
+                        "topic": f"umbral.bridge/sensors/{self._topic_id}/state",
                         "msg_callback": self.updated,
                         "qos": 0,
                     }
@@ -614,7 +614,7 @@ class HassAgentSystemSensor(HassAgentAvailableEntity, SensorEntity):
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_sensor_data_{self._entry_id}",
+                f"umbral_bridge_sensor_data_{self._entry_id}",
                 self._handle_ws_sensor_data,
             )
         )
@@ -629,7 +629,7 @@ class HassAgentSystemSensor(HassAgentAvailableEntity, SensorEntity):
 
 
 class HassAgentCustomSensor(HassAgentAvailableEntity, SensorEntity):
-    """HASS.Agent user-configured metric sensor."""
+    """UmbralBridge user-configured metric sensor."""
 
     _attr_should_poll = False
     _attr_has_entity_name = False
@@ -785,7 +785,7 @@ class HassAgentCustomSensor(HassAgentAvailableEntity, SensorEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-state": {
-                        "topic": f"hass.agent/sensors/{self._topic_id}/state",
+                        "topic": f"umbral.bridge/sensors/{self._topic_id}/state",
                         "msg_callback": self.updated,
                         "qos": 0,
                     }
@@ -798,7 +798,7 @@ class HassAgentCustomSensor(HassAgentAvailableEntity, SensorEntity):
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_sensor_data_{self._entry_id}",
+                f"umbral_bridge_sensor_data_{self._entry_id}",
                 self._handle_ws_sensor_data,
             )
         )

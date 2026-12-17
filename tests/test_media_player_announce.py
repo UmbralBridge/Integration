@@ -17,11 +17,11 @@ from pytest_homeassistant.common import (
     async_fire_time_changed,
 )
 
-from custom_components.hass_agent.const import CONF_HA_API, DOMAIN
+from custom_components.umbral_bridge.const import CONF_HA_API, DOMAIN
 
 SERIAL = "0123456789abcdef0123456789abcdef"
 ENTITY_ID = "media_player.my_pc"
-DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "HASS.Agent .NET10", "sw_version": "10.9.3"}
+DEVICE = {"name": "MY-PC", "manufacturer": "v1k70rk4", "model": "UmbralBridge", "sw_version": "10.9.3"}
 SOUND = "http://ha.local:8123/api/tts_proxy/hello.mp3"
 
 
@@ -47,14 +47,14 @@ async def pc(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
 
-    hass.bus.async_fire("hass_agent_device_update", {
+    hass.bus.async_fire("umbral_bridge_device_update", {
         "serial_number": SERIAL,
         "device": DEVICE,
         "apis": {"media_player": True},
     })
     await hass.async_block_till_done(wait_background_tasks=True)
     hass.data[DOMAIN][entry.entry_id]["app_online"] = True
-    async_dispatcher_send(hass, f"hass_agent_media_state_{entry.entry_id}", {"state": "idle", "volume": 20})
+    async_dispatcher_send(hass, f"umbral_bridge_media_state_{entry.entry_id}", {"state": "idle", "volume": 20})
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID) is not None
     return entry
@@ -71,7 +71,7 @@ async def test_the_player_offers_announcements(hass: HomeAssistant, pc: MockConf
 
 
 async def test_an_announcement_carries_the_flag(hass: HomeAssistant, pc: MockConfigEntry) -> None:
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
     await hass.services.async_call(
         "media_player",
@@ -85,7 +85,7 @@ async def test_an_announcement_carries_the_flag(hass: HomeAssistant, pc: MockCon
 
 async def test_ordinary_playback_looks_as_it_always_did(hass: HomeAssistant, pc: MockConfigEntry) -> None:
     """No flag at all, so a client of any version reads the same message as before."""
-    events = async_capture_events(hass, "hass_agent_command")
+    events = async_capture_events(hass, "umbral_bridge_command")
 
     await hass.services.async_call(
         "media_player",

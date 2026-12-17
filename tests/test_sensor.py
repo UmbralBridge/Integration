@@ -10,8 +10,8 @@ import pytest
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import PERCENTAGE
 
-from custom_components.hass_agent.const import DOMAIN
-from custom_components.hass_agent.sensor import (
+from custom_components.umbral_bridge.const import DOMAIN
+from custom_components.umbral_bridge.sensor import (
     SENSOR_DESCRIPTIONS,
     HassAgentCustomSensor,
     HassAgentSystemSensor,
@@ -38,7 +38,7 @@ DEVICE = SimpleNamespace(
     name="MY-PC",
     identifiers={(DOMAIN, "serial")},
     manufacturer="v1k70rk4",
-    model="HASS.Agent .NET10",
+    model="UmbralBridge",
     sw_version="10.9.0",
 )
 

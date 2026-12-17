@@ -6,9 +6,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.hass_agent import _normalize_standard_sensors
-from custom_components.hass_agent.const import DOMAIN
-from custom_components.hass_agent.sensor_keys import (
+from custom_components.umbral_bridge import _normalize_standard_sensors
+from custom_components.umbral_bridge.const import DOMAIN
+from custom_components.umbral_bridge.sensor_keys import (
     async_migrate_renamed_sensor_entities,
     current_sensor_key,
     with_current_sensor_keys,

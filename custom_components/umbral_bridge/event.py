@@ -1,4 +1,4 @@
-"""Event platform for HASS.Agent notification actions."""
+"""Event platform for UmbralBridge notification actions."""
 
 from __future__ import annotations
 
@@ -31,10 +31,10 @@ from .entity import HassAgentAvailableEntity
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_TYPE_ACTION = "action"
-# What the integration fires on the bus for a press. Deliberately not "hass_agent_hotkey":
+# What the integration fires on the bus for a press. Deliberately not "umbral_bridge_hotkey":
 # that is the client's own WebSocket event, which __init__ listens to; the same name here
 # would feed every press straight back into that listener.
-EVENT_HOTKEY_PRESSED = "hass_agent_hotkey_pressed"
+EVENT_HOTKEY_PRESSED = "umbral_bridge_hotkey_pressed"
 
 
 def own_device(event_data: dict[str, Any], device_name: str, serial_number: str | None) -> None:
@@ -52,7 +52,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up HASS.Agent event entities from a config entry."""
+    """Set up UmbralBridge event entities from a config entry."""
     device_name = entry.data.get("device", {}).get("name", entry.title)
     original_device_name = entry.data.get(CONF_ORIGINAL_DEVICE_NAME, device_name)
 
@@ -75,7 +75,7 @@ async def async_setup_entry(
 
 
 class HassAgentNotificationActionEventEntity(HassAgentAvailableEntity, EventEntity):
-    """HASS.Agent notification action event entity."""
+    """UmbralBridge notification action event entity."""
 
     _attr_event_types: ClassVar[list[str]] = [EVENT_TYPE_ACTION]
     _attr_device_class = EventDeviceClass.BUTTON
@@ -163,7 +163,7 @@ class HassAgentNotificationActionEventEntity(HassAgentAvailableEntity, EventEnti
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-actions": {
-                        "topic": f"hass.agent/notifications/{self._topic_id}/actions",
+                        "topic": f"umbral.bridge/notifications/{self._topic_id}/actions",
                         "msg_callback": self._handle_action_message,
                         "qos": 0,
                     }
@@ -176,7 +176,7 @@ class HassAgentNotificationActionEventEntity(HassAgentAvailableEntity, EventEnti
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_notification_action_{self._entry.entry_id}",
+                f"umbral_bridge_notification_action_{self._entry.entry_id}",
                 self._handle_ws_notification_action,
             )
         )
@@ -267,7 +267,7 @@ class HassAgentHotkeyEventEntity(HassAgentAvailableEntity, EventEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-pressed": {
-                        "topic": f"hass.agent/hotkeys/{self._topic_id}/pressed",
+                        "topic": f"umbral.bridge/hotkeys/{self._topic_id}/pressed",
                         "msg_callback": self._handle_mqtt,
                         "qos": 0,
                     }
@@ -278,7 +278,7 @@ class HassAgentHotkeyEventEntity(HassAgentAvailableEntity, EventEntity):
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"hass_agent_hotkey_{self._entry.entry_id}",
+                f"umbral_bridge_hotkey_{self._entry.entry_id}",
                 self._handle_ws,
             )
         )

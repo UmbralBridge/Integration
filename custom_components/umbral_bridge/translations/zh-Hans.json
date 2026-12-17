@@ -11,7 +11,7 @@
         "description": "是否立刻开始设置？"
       },
       "local_api": {
-        "title": "HASS.Agent .NET10 本地HTTP API",
+        "title": "UmbralBridge 本地HTTP API",
         "description": "此操作将设备通过本地HTTP API连接到HA，该连接方式仅支持通知功能。如需完整功能，请通过MQTT或HA API将设备连接到HA。",
         "data": {
           "host": "主机",
@@ -22,7 +22,7 @@
       },
       "ha_api_info": {
         "title": "通过HA API连接",
-        "description": "请确保HASS.Agent .NET10已经在需要连接的设备上运行，并且设置为使用 **HA API** 连接。\n\n之后打开应用，进入**调试选项(Danger Zone)** 然后点击 **同步设备实体到HA** 。也可以尝试直接重启应用。\n\n完成这些操作后，点击下方的 **提交** 按钮，设备即可成功添加至集成。"
+        "description": "请确保UmbralBridge已经在需要连接的设备上运行，并且设置为使用 **HA API** 连接。\n\n之后打开应用，进入**调试选项(Danger Zone)** 然后点击 **同步设备实体到HA** 。也可以尝试直接重启应用。\n\n完成这些操作后，点击下方的 **提交** 按钮，设备即可成功添加至集成。"
       },
       "switch_to_mqtt": {
         "title": "切换至MQTT连接",
@@ -43,9 +43,9 @@
     },
     "abort": {
       "already_configured": "设备连接已配置完成",
-      "legacy_client": "此设备使用的是传统HASS.Agent应用。如需使用新版集成，请将应用更新至HASS.Agent .NET10.",
+      "legacy_client": "此设备使用的是传统UmbralBridge应用。如需使用新版集成，请将应用更新至UmbralBridge.",
       "switched_to_mqtt": "此设备现在通过MQTT连接到集成",
-      "not_supported": "此消息不完整，请检查连接或是检查否来自HASS.Agent .NET10应用",
+      "not_supported": "此消息不完整，请检查连接或是检查否来自UmbralBridge应用",
       "user_approved": "此设备现在可以以{user}连接到集成。"
     }
   },
@@ -67,7 +67,7 @@
           "media_player_turn_off": "运行自定义脚本或设备上的命令行指令。关机操作会等待60s。命令行指令则需提前在应用中勾选开启。",
           "media_player_turn_off_script": "当关机设置为执行“脚本”时运行，传入与开机脚本相同的变量。"
         },
-        "title": "配置HASS.Agent .NET10"
+        "title": "配置UmbralBridge"
       }
     },
     "error": {
@@ -80,7 +80,7 @@
       "notifications_event": "当收到带有特定动作的通知时(事件)",
       "turn_on": "收到开机请求 (媒体播放器)",
       "turn_off": "收到关机请求 (媒体播放器)",
-      "update_available": "有新的 HASS.Agent 版本可用"
+      "update_available": "有新的 UmbralBridge 版本可用"
     }
   },
   "entity": {
@@ -129,12 +129,12 @@
       }
     },
     "legacy_client": {
-      "title": "{name}正在运行旧版本的HASS.Agent",
-      "description": "**{name}** 上运行的是 HASS.Agent {version}，即最初的 Windows 客户端。本集成面向 **HASS.Agent .NET10**，无法与旧客户端通信，因此没有添加这台电脑，电脑上也没有做任何改动。\n\n有两条路可选：\n\n- **把这台电脑换成 HASS.Agent .NET10**（推荐）。它是独立的程序，不是旧版的升级：点击下方「了解更多」可以查看步骤，以及旧客户端里哪些内容会被继承。电脑换用之后，这条通知会消失，并会被重新发现。\n- **暂时继续用旧客户端**，回退到本集成最后一个 legacy 版本：在 Marketplace（2026.11 之前的 Home Assistant 里叫 HACS）中打开 *HASS.Agent .NET10 Integration*，选择 *重新下载*，再选版本 `v3.0.2`。该版本仍可与旧客户端配合，但已不再维护。\n\n如果切换过程中遇到问题，可以在[问题追踪]({issue_url})里提问。"
+      "title": "{name}正在运行旧版本的UmbralBridge",
+      "description": "**{name}** 上运行的是 UmbralBridge {version}，即最初的 Windows 客户端。本集成面向 **UmbralBridge**，无法与旧客户端通信，因此没有添加这台电脑，电脑上也没有做任何改动。\n\n有两条路可选：\n\n- **把这台电脑换成 UmbralBridge**（推荐）。它是独立的程序，不是旧版的升级：点击下方「了解更多」可以查看步骤，以及旧客户端里哪些内容会被继承。电脑换用之后，这条通知会消失，并会被重新发现。\n- **暂时继续用旧客户端**，回退到本集成最后一个 legacy 版本：在 Marketplace（2026.11 之前的 Home Assistant 里叫 HACS）中打开 *UmbralBridge Integration*，选择 *重新下载*，再选版本 `v3.0.2`。该版本仍可与旧客户端配合，但已不再维护。\n\n如果切换过程中遇到问题，可以在[问题追踪]({issue_url})里提问。"
     },
     "outdated_client": {
-      "title": "{name}需要更新HASS.Agent .NET10应用",
-      "description": "**{name}** 设备正在运行HASS.Agent .NET10 {version}版本，但当前版本集成仅支持最低**{minimum}**版本或更新的版本。\n在更新应用之前，一些特定的功能将无法正常工作，详情参见下方的**了解详情**\n更新后此通知会被移除。"
+      "title": "{name}需要更新UmbralBridge应用",
+      "description": "**{name}** 设备正在运行UmbralBridge {version}版本，但当前版本集成仅支持最低**{minimum}**版本或更新的版本。\n在更新应用之前，一些特定的功能将无法正常工作，详情参见下方的**了解详情**\n更新后此通知会被移除。"
     }
   },
   "services": {

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-PATH = Path(__file__).resolve().parents[1] / "custom_components/hass_agent/private_access.py"
+PATH = Path(__file__).resolve().parents[1] / "custom_components/umbral_bridge/private_access.py"
 SPEC = importlib.util.spec_from_file_location("private_access", PATH)
 private = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(private)

@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea or feature for the HASS.Agent .NET10 Integration
+about: Suggest an idea or feature for the UmbralBridge Integration
 title: 'Feature: '
 labels: enhancement
 assignees: ''
@@ -9,7 +9,7 @@ assignees: ''
 
 Please make sure your feature is not already listed in this repository's GitHub Issues:
 
-https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/issues
+https://github.com/UmbralBridge/Integration/issues
 
 If you are not sure, do not worry, just go ahead and we will discuss it.
 

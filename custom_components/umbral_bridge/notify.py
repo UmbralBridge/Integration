@@ -1,4 +1,4 @@
-"""Notify platform for HASS.Agent."""
+"""Notify platform for UmbralBridge."""
 
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up HASS.Agent notify entities from a config entry."""
+    """Set up UmbralBridge notify entities from a config entry."""
 
     device_name = entry.data.get("device", {}).get("name", entry.title)
     original_device_name = entry.data.get(CONF_ORIGINAL_DEVICE_NAME, device_name)
@@ -128,7 +128,7 @@ async def async_setup_entry(
 
 
 class HassAgentNotifyEntity(NotifyEntity):
-    """HASS.Agent notification entity."""
+    """UmbralBridge notification entity."""
 
     _attr_has_entity_name = True
     _attr_name = "Notifications"
@@ -162,22 +162,22 @@ class HassAgentNotifyEntity(NotifyEntity):
             )
 
         data = kwargs.get("data") or {}
-        await self.async_send_hass_agent_notification(message, title, data)
+        await self.async_send_umbral_bridge_notification(message, title, data)
 
-    async def async_send_hass_agent_notification(
+    async def async_send_umbral_bridge_notification(
         self,
         message: str,
         title: str | None = None,
         data: dict[str, Any] | None = None,
         **fields: Any,
     ) -> None:
-        """Send a HASS.Agent notification with integration-specific data.
+        """Send a UmbralBridge notification with integration-specific data.
 
         `fields` are the notification's own fields of the send_notification action (image,
         style, duration, actions, inputs). They used to be given only inside `data`, which
         still works; a field given on its own wins over the same key in `data`.
         """
-        _logger.debug("Preparing HASS.Agent notification for %s", self._device_name)
+        _logger.debug("Preparing UmbralBridge notification for %s", self._device_name)
 
         data = dict(data or {})
         data.update({key: value for key, value in fields.items() if key in NOTIFICATION_FIELDS and value is not None})
@@ -199,13 +199,13 @@ class HassAgentNotifyEntity(NotifyEntity):
             if not is_ha_api_only:
                 await mqtt.async_publish(
                     self.hass,
-                    f"hass.agent/notifications/{self._entry.unique_id}",
+                    f"umbral.bridge/notifications/{self._entry.unique_id}",
                     json.dumps(payload),
                     qos=0,
                     retain=False,
                 )
             # Also fire on the event bus for WebSocket transport.
-            self.hass.bus.async_fire("hass_agent_command", {
+            self.hass.bus.async_fire("umbral_bridge_command", {
                 "serial_number": self._entry.unique_id,
                 "command_type": "notification",
                 "payload": payload,

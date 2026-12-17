@@ -1,8 +1,8 @@
-"""Image platform for HASS.Agent: the last screenshot the PC sent.
+"""Image platform for UmbralBridge: the last screenshot the PC sent.
 
 The PC takes a screenshot when it is asked to, with the Screenshot button (client
 10.13.1+, tray app, off until it is ticked on the PC itself), and never by itself. The
-picture comes over MQTT as it is, or over the HA API through `hass_agent/screenshot`; it
+picture comes over MQTT as it is, or over the HA API through `umbral_bridge/screenshot`; it
 is kept in memory only, so it is gone after a restart of Home Assistant until the next
 one is asked for.
 """
@@ -233,7 +233,7 @@ class HassAgentScreenshotImage(HassAgentAvailableEntity, ImageEntity):
                 self._listeners,
                 {
                     f"{self._attr_unique_id}-image": {
-                        "topic": f"hass.agent/screenshot/{self._serial_number}/image",
+                        "topic": f"umbral.bridge/screenshot/{self._serial_number}/image",
                         "msg_callback": self._mqtt_image,
                         "qos": 0,
                         "encoding": None,
