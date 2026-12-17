@@ -2,7 +2,7 @@
 
 The integration's tests run on Home Assistant itself, through
 [pytest-homeassistant](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant),
-Home Assistant's own test package:
+Home Assistant's own test package. The tests in x60legacy/x60 use test-only setup hooks to exercise the old transports. The private lifecycle tests use the actual UmbralBridge entry points.
 a Home Assistant instance in memory, with a mocked MQTT client, no network and no real PC.
 
 | File | What it covers |
@@ -16,11 +16,14 @@ a Home Assistant instance in memory, with a mocked MQTT client, no network and n
 | `test_ws_commands.py` | the HA API commands for a PC with a Home Assistant user of its own: approval of a new user, only its own events and commands, the user an administrator creates for it, never a token for a person's account |
 | `test_update.py` | the update entity after an update: no old "update available" while the new version comes online, only what the PC sends next; no Install for a PC that installs updates only at the PC |
 
-They need Linux (or WSL) and Python 3.14.2 or newer, like Home Assistant 2026.11:
+They need Linux (or WSL) and Python 3.14.2 or newer, like Home Assistant 2026.12:
 
 ```bash
 python -m pip install -r requirements_test.txt
-python -m pytest
+# aiohttp TestServer uses real loopback sockets, which the HA plugin blocks.
+python -m unittest tests.test_device_socket
+python -m pytest -q --ignore=tests/test_device_socket.py
+node --test tests/private-card.test.mjs
 ```
 
 GitHub Actions runs them on every pull request and on main (`.github/workflows/tests.yaml`).

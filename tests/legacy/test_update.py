@@ -71,7 +71,7 @@ def _update_state(installed: str, latest: str, remote_install: bool | None = Non
         "installed_version": installed,
         "latest_version": latest,
         "update_available": installed != latest,
-        "release_url": f"https://github.com/UmbralBridge/Companion/releases/tag/v{latest}",
+        "release_url": f"https://github.com/UmbralBridge/Companion/releases/tag/v{latest.removeprefix('v')}",
     }
     # An agent before 10.13.1 sends nothing about it.
     if remote_install is not None:
