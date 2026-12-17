@@ -172,6 +172,15 @@ const privatePcStyles = `
     color:var(--primary-text-color); --accent:var(--primary-color,#039be5);
     --edge:var(--divider-color,#8885); --sub:var(--secondary-text-color,#888); }
   h2,h3 { margin:0; font-size:19px; font-weight:600; line-height:1.3; }
+  h2 { display:flex; align-items:center; gap:7px; }
+  h2::before { content:""; width:23px; height:23px; flex:none;
+    background:center / contain no-repeat url("/api/brands/integration/umbral_bridge/icon.png"); }
+  h2[data-theme="dark"]::before {
+    background-image:url("/api/brands/integration/umbral_bridge/dark_icon.png"); }
+  @media (prefers-color-scheme: dark) {
+    h2[data-theme="system"]::before {
+      background-image:url("/api/brands/integration/umbral_bridge/dark_icon.png"); }
+  }
   h3 { font-size:20px; }
   header,.actions,.copy { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   header { justify-content:space-between; }
@@ -367,6 +376,16 @@ class PrivatePcCard extends HTMLElement {
       if (this.isConnected) this.refresh();
     }
     this.ha = value;
+    this.updateBrand();
+  }
+
+  updateBrand() {
+    const dark = this.ha?.themes?.darkMode;
+    const theme = typeof dark === "boolean" ? (dark ? "dark" : "light") : "system";
+    if (this.brandHeading && this.brandTheme !== theme) {
+      this.brandHeading.setAttribute("data-theme", theme);
+      this.brandTheme = theme;
+    }
   }
 
   connectedCallback() {
@@ -397,6 +416,7 @@ class PrivatePcCard extends HTMLElement {
     this.selector = null;
     this.content = null;
     this.signature = null;
+    this.brandHeading = null;
   }
 
   call(op, data = {}) {
@@ -462,7 +482,9 @@ class PrivatePcCard extends HTMLElement {
     this.node(this.view, "style", privatePcStyles);
     const card = this.node(this.view, "ha-card");
     const top = this.node(card, "header");
-    this.node(top, "h2", this.labels.title);
+    this.brandHeading = this.node(top, "h2", this.labels.title);
+    this.brandTheme = null;
+    this.updateBrand();
     const pairing = this.node(card, "div");
     pairing.className = "pairing";
     pairing.hidden = true;

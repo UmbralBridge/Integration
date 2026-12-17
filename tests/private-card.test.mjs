@@ -32,6 +32,26 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("changing the dashboard theme keeps the card and pending pairing alive", async () => {
+  const card = new Card();
+  const ha = { connection: {}, user: { id: "owner" }, language: "es", callWS: async () => [] };
+  try {
+    card.hass = ha;
+    await flush();
+    const heading = card.brandHeading;
+    assert.equal(heading["data-theme"], "system");
+    const pending = card.pairing = { code: "pending" };
+    for (const darkMode of [true, false, true]) {
+      card.hass = { ...ha, themes: { darkMode } };
+      assert.equal(heading["data-theme"], darkMode ? "dark" : "light");
+      assert.equal(card.brandHeading, heading);
+      assert.equal(card.pairing, pending);
+    }
+    card.hass = ha;
+    assert.equal(heading["data-theme"], "system");
+  } finally { card.reset(); }
+});
+
 test("disconnection reason is localized and disappears after reconnection", async () => {
   const card = new Card();
   const pc = { rights: ["activity", "disconnect_reason"], activity: "offline",
