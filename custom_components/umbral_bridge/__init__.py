@@ -27,7 +27,11 @@ from homeassistant.components.notify.const import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -1224,6 +1228,9 @@ def _register_ws_listeners(hass: HomeAssistant, entry: ConfigEntry) -> list:
         hass.bus.async_listen("umbral_bridge_persistent_notification", _ws_persistent_notification),
         hass.bus.async_listen("umbral_bridge_availability", _ws_availability),
     ]
+
+
+CONFIG_SCHEMA = vol.Schema({vol.Optional(DOMAIN): vol.Any(None, {})}, extra=vol.ALLOW_EXTRA)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

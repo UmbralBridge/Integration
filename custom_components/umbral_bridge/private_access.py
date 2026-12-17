@@ -479,6 +479,7 @@ async def handle_private(hass, access, store, user, msg):
         if not account.is_admin:
             raise PermissionError
         from homeassistant.helpers import entity_registry as er
+
         from .const import DOMAIN
 
         registry = er.async_get(hass)
