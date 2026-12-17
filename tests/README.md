@@ -2,11 +2,15 @@
 
 The integration's tests run on Home Assistant itself, through
 [pytest-homeassistant](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant),
-Home Assistant's own test package. The tests in x60legacy/x60 use test-only setup hooks to exercise the old transports. The private lifecycle tests use the actual UmbralBridge entry points.
-a Home Assistant instance in memory, with a mocked MQTT client, no network and no real PC.
+Home Assistant's own test package. The private lifecycle tests use the actual UmbralBridge entry points.
+Tests in `legacy/` use test-only setup hooks and a mocked MQTT client to exercise historical transports.
+The socket suite uses a local loopback server. None of the tests require a Windows PC.
 
 | File | What it covers |
 |------|----------------|
+| `test_private_lifecycle.py` | private setup, unload, reload and rejection of legacy connections |
+| `test_device_socket.py` | local WebSocket pairing, reconnection, power reports and commands |
+| `private-card.test.mjs` | rendering, privacy controls and dashboard configuration |
 | `test_notify.py` | the notification action: fields of their own winning over `data`, pictures on this Home Assistant signed and sent with the internal and the external address, MQTT and HA API delivery |
 | `test_sensor.py` | custom sensors: values of every kind, texts cut to the state limit, a text with a unit turning into unknown with a single log line |
 | `test_services.py` | the actions are registered and refuse bad input |
