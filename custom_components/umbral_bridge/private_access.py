@@ -287,11 +287,25 @@ class PrivateAccess:
             return action in automation_rights(self.devices.get(device, {}))
         return action in self.rights(user, device)
 
-    def request(self, user, device, action, session_id=None, expected=None):
+    @staticmethod
+    def group_targets(snapshot, ids, expected):
+        eligible = {p["id"] for p in snapshot.get("media_sessions", ())
+                    if p.get("group") and p["toggle"] and p["state"] == expected
+                    and (expected == "playing" or p.get("resumable"))}
+        return tuple(uid for uid in ids if uid in eligible)
+
+    def request(self, user, device, action, session_id=None, expected=None, session_ids=None):
         if action not in COMMANDS or not self.can_command(user, device, action) or not self.snapshot(device):
             raise PermissionError
         snapshot = self.snapshot(device)
-        if session_id is not None:
+        if session_ids is not None:
+            if (user != self.devices[device]["owner"] or action != "play_pause" or session_id is not None
+                    or expected not in ("playing", "paused") or not 1 <= len(session_ids) <= 16
+                    or len(set(session_ids)) != len(session_ids)):
+                raise PermissionError
+            if len(self.group_targets(snapshot, session_ids, expected)) != len(session_ids):
+                raise MediaUnavailable
+        elif session_id is not None:
             if action != "play_pause" or user != self.devices[device]["owner"]:
                 raise PermissionError
         elif action == "play_pause":
@@ -305,7 +319,7 @@ class PrivateAccess:
             expected = player["state"]
         if device in self.pending and self.pending[device][2] > monotonic():
             raise CommandPending
-        self.pending[device] = (user, action, monotonic() + 5, session_id, expected)
+        self.pending[device] = (user, action, monotonic() + 5, tuple(session_ids) if session_ids else session_id, expected)
 
     def report(self, agent, device, unlocked, window, media, rules, names=None, can_toggle=None, playback=None):
         if device not in self.devices or self.devices[device]["agent"] != agent:
@@ -325,6 +339,11 @@ class PrivateAccess:
         pending = self.pending.pop(device, None)
         if pending:
             user, action, expiry, target, expected = pending
+            if isinstance(target, tuple):
+                if user != self.devices[device]["owner"] or expiry <= monotonic() or not self.can_command(user, device, action):
+                    return None
+                valid = self.group_targets(values, target, expected)
+                return (action, valid, expected) if valid else None
             if target is not None:
                 if not any(p["id"] == target and p["toggle"] and p["state"] == expected
                            for p in values.get("media_sessions", ())):
@@ -452,6 +471,8 @@ async def report_status(hass, access, user, device, msg, ip=None):
 
         asyncio.get_running_loop().call_later(LIFETIME + 0.1, expire)
     if isinstance(action, tuple):
+        if len(action) == 3:
+            return {"action": action[0], "session_ids": list(action[1]), "expected_state": action[2]}
         return {"action": action[0], "session_id": action[1]}
     return {"action": action}
 
@@ -613,7 +634,8 @@ async def handle_private(hass, access, store, user, msg):
             raise PermissionError
         return await report_status(hass, access, user, device, msg)
     if op == "request":
-        access.request(user, device, msg["action"], msg.get("session_id"), msg.get("expected_state"))
+        access.request(user, device, msg["action"], msg.get("session_id"), msg.get("expected_state"),
+                       msg.get("session_ids"))
         return {}
     if op == "read":
         return access.read(user, device)

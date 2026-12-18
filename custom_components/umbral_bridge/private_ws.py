@@ -67,6 +67,8 @@ REPORT = vol.Schema({
         vol.Required("kind"): vol.In(MEDIA_TYPES),
         vol.Required("state"): vol.In(("playing", "paused")),
         vol.Required("toggle"): bool,
+        vol.Optional("group"): bool,
+        vol.Optional("resumable"): bool,
         vol.Required("title"): vol.All(str, vol.Length(max=160)),
         vol.Required("use_window"): bool,
     }], vol.Length(max=16)),
@@ -120,7 +122,8 @@ class DeviceView(HomeAssistantView):
                         return ws
                 else:
                     await ws.send_json({**reply, "supports_rule_names": True, "supports_media_status": True,
-                                        "supports_playback": True, "supports_sessions": True})
+                                        "supports_playback": True, "supports_sessions": True,
+                                        "supports_groups": True})
                 del hello, reply
             finally:
                 self.pending -= 1
@@ -211,6 +214,7 @@ async def async_set_enabled(hass, enabled):
         vol.Optional("rights"): [vol.In(RIGHTS)],
         vol.Optional("action"): vol.In(COMMANDS),
         vol.Optional("session_id"): IDENTIFIER,
+        vol.Optional("session_ids"): vol.All([IDENTIFIER], vol.Length(min=1, max=16)),
         vol.Optional("expected_state"): vol.In(("playing", "paused")),
         vol.Optional("shared"): bool,
         vol.Optional("name"): vol.All(str, vol.Length(max=64)),

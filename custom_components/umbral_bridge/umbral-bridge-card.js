@@ -60,6 +60,9 @@ const privatePcLabels = {
     field: { disconnect_reason: "Disconnection reason", activity: "Activity", name: "PC name", power: "Power", display: "Screen",
       media_state: "Playback status", media_player: "Player", media_session_count: "Sessions",
       media_playing: "Playing media", media_type: "Media type", media_counts_as_activity: "Playback counts as activity" },
+    groupActions: { all: "Pause all", video: "Pause videos", music: "Pause music", resume: "Resume group" },
+    compatibleOnly: "Pause compatible players",
+    groupHint: "Only compatible players are included. Resume affects only sessions paused by the group.",
     sessionSelect: "Player to control", autoSession: "Automatic", resumeMedia: "Resume", pauseMedia: "Pause",
     mediaStates: { playing: "Playing", paused: "Paused", stopped: "Stopped", unknown: "Unknown" },
     mediaTypes: { music: "Music", video: "Video", unknown: "Unknown" },
@@ -141,6 +144,9 @@ const privatePcLabels = {
     field: { disconnect_reason: "Motivo de desconexión", activity: "Actividad", name: "Nombre del PC", power: "Energía", display: "Pantalla",
       media_state: "Estado multimedia", media_player: "Reproductor", media_session_count: "Sesiones",
       media_playing: "Reproducción en curso", media_type: "Tipo de contenido", media_counts_as_activity: "La reproducción cuenta como actividad" },
+    groupActions: { all: "Pausar todo", video: "Pausar vídeos", music: "Pausar música", resume: "Reanudar grupo" },
+    compatibleOnly: "Pausar compatibles",
+    groupHint: "Solo se incluyen reproductores compatibles. Se reanudan únicamente las sesiones pausadas por el grupo.",
     sessionSelect: "Reproductor que quieres controlar", autoSession: "Automático", resumeMedia: "Reanudar", pauseMedia: "Pausar",
     mediaStates: { playing: "Reproduciendo", paused: "En pausa", stopped: "Sin reproducción", unknown: "Desconocido" },
     mediaTypes: { music: "Música", video: "Video", unknown: "Desconocido" },
@@ -164,16 +170,27 @@ const privatePcLabels = {
   },
 };
 
+// Keep the two Companion palettes local to the card and its editor.
+const nightPalette = `
+  color-scheme:dark; --canvas:#191817; --surface:#302d2b; --tile:#272523;
+  --ink:#faf5ef; --sub:#c8bbb0; --edge:#514942; --accent:#f1a66e; --end:#dc8b50;
+  --on-accent:#25150c; --selection:#543321; --positive:#91d5ab; --danger:#ff9886;`;
 const privatePcStyles = `
-  :host { display:block; min-width:0; }
+  :host { display:block; min-width:0; container-type:inline-size; color-scheme:light;
+    --canvas:#fffefc; --surface:#fff; --tile:#f7f3ef; --ink:#30251f; --sub:#705e53;
+    --edge:#dcd2c9; --accent:#823819; --end:#9a4d2a; --on-accent:white;
+    --selection:#f9e2d1; --positive:#23633e; --danger:#a52e20; }
+  :host([data-theme="dark"]) { ${nightPalette} }
+  @media (prefers-color-scheme:dark) { :host([data-theme="system"]) { ${nightPalette} } }
   * { box-sizing:border-box; min-width:0; }
   [hidden] { display:none !important; }
   ha-card { display:block; overflow-wrap:anywhere; padding:18px; line-height:1.45;
-    color:var(--primary-text-color); --accent:var(--primary-color,#039be5);
-    --edge:var(--divider-color,#8885); --sub:var(--secondary-text-color,#888); }
+    color:var(--ink); background:var(--canvas); border:1px solid var(--edge);
+    border-radius:var(--ha-card-border-radius,16px); font-size:14px; }
+  :is(button,summary,select,input):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   h2,h3 { margin:0; font-size:19px; font-weight:600; line-height:1.3; }
-  h2 { display:flex; align-items:center; gap:7px; }
-  h2::before { content:""; width:23px; height:23px; flex:none;
+  h2 { display:flex; align-items:center; gap:7px; color:var(--accent); }
+  h2::before { content:""; width:28px; height:28px; flex:none;
     background:center / contain no-repeat url("/api/brands/integration/umbral_bridge/icon.png"); }
   h2[data-theme="dark"]::before {
     background-image:url("/api/brands/integration/umbral_bridge/dark_icon.png"); }
@@ -190,44 +207,49 @@ const privatePcStyles = `
     max-width:100%; min-height:40px; line-height:1.3; }
   button:hover,summary:hover { background:color-mix(in srgb,var(--accent) 10%,transparent); }
   button:disabled { opacity:.5; cursor:wait; }
-  button.primary { background:color-mix(in srgb,var(--accent) 13%,transparent);
-    color:var(--accent); border-color:transparent; }
-  button.danger { color:var(--error-color,#ed6259); }
+  button.primary { background:linear-gradient(110deg,var(--accent),var(--end));
+    color:var(--on-accent); border:0; font-weight:600; }
+  button.primary:hover { background:var(--end); }
+  .actions button:not(.danger) { background:var(--selection); color:var(--accent); border-color:transparent; }
+  .actions button:not(.danger):hover { border-color:var(--accent); }
+  button.danger { color:var(--danger); }
   input:not([type=checkbox]) { display:block; width:100%; margin:6px 0 10px; padding:10px;
-    background:var(--card-background-color,transparent); }
+    background:var(--surface); }
   .copy input { flex:1 1 215px; margin:0; font-family:monospace; font-size:14px; }
   .copy, .pairing { margin:10px 0; }
   input,dd,code { user-select:text; -webkit-user-select:text; }
   .state { border-radius:20px; font-weight:600; padding:4px 11px; font-size:13px;
     color:var(--sub); background:color-mix(in srgb,currentColor 10%,transparent); }
-  .live { color:var(--success-color,#40b589); }
+  .live::before { content:""; display:inline-block; width:6px; height:6px; margin:0 6px 2px 0;
+    border-radius:50%; background:currentColor; }
+  .live { color:var(--positive); }
   small,dt { color:var(--sub); font-size:13px; }
   small { display:block; margin:4px 0 8px; }
   dl { margin:14px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  dl div { padding:10px 12px; border-radius:10px; background:color-mix(in srgb,currentColor 5%,transparent); }
+  dl div { padding:10px 12px; border-radius:10px; background:var(--tile); }
   dl .wide { grid-column:1/-1; }
-  dd { margin:3px 0 0; font-weight:500; }
+  dd { margin:3px 0 0; font-weight:600; font-size:15px; }
   .actions { margin:10px 0 14px; }
   details { border-top:1px solid var(--edge); padding:0 0 4px; }
   details[open] { padding-bottom:14px; }
   summary { padding:12px 2px 8px; cursor:pointer; font-weight:500; }
-  summary::marker { color:var(--sub); }
+  summary::marker { color:var(--accent); }
   label { display:block; }
   label.option { display:flex; align-items:center; gap:10px; padding:8px 0; cursor:pointer; }
   input[type=checkbox] { flex:none; height:19px; width:19px; margin:0; accent-color:var(--accent); order:-1; }
   .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr)); gap:0 12px; }
   .group { margin:12px 0 0; font-size:13px; font-weight:600; color:var(--sub); }
-  .note { color:var(--error-color,#ed6259); }
+  .note { color:var(--danger); }
   select { display:block; width:100%; margin:8px 0 16px; padding:10px; font:inherit;
-    border:1px solid var(--divider-color,#8886); border-radius:10px; color:var(--primary-text-color,inherit);
-    background:var(--card-background-color,Canvas); text-overflow:ellipsis; }
-  ha-card > select { margin:16px 0 0; }
+    border:1px solid var(--edge); border-radius:10px; color:var(--ink);
+    background:var(--surface); text-overflow:ellipsis; }
+  ha-card > select { margin:6px 0 0; }
   .pc-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
   .summary { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
     gap:5px; width:100%; text-align:left; padding:5px 0; border:0; }
   .summary strong { font-size:16px; flex:1; }
   .pc-title { display:flex; align-items:center; gap:8px; flex:1 1 135px; }
-  .pc-title ha-icon { flex:none; --mdc-icon-size:20px; color:var(--sub); }
+  .pc-title ha-icon { flex:none; --mdc-icon-size:21px; color:var(--accent); background:var(--selection); padding:8px; border-radius:11px; }
   .pc-title small { font-weight:400; margin:0 0 2px; }
   .pc-title span { font-size:clamp(16px, 4vw, 19px); }
   .machine { margin:8px 0; }
@@ -235,17 +257,29 @@ const privatePcStyles = `
   .machine dd { font-variant-numeric:tabular-nums; }
   .machine .history { grid-column:1/-1; background:none; padding:2px 0; }
   .machine .history dd { font-size:14px; }
-  .state.transition { color:var(--warning-color,#d99218); }
+  .state.transition { color:var(--accent); }
   ha-card > header { margin-bottom:10px; }
   .summary .state { margin-left:auto; }
   .summary .arrow { color:var(--sub); font-size:18px; }
-  .gear { border:0; color:var(--sub); padding:0; width:40px; height:40px; font-size:23px; }
+  .gear { border:0; color:var(--accent); padding:0; width:40px; height:40px; font-size:23px; }
   .gear[aria-expanded=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); }
   section.compact { margin:0; padding:8px 0; }
   section.compact:first-child { margin-top:14px; }
   .settings { padding:10px 0 0; }
   footer { margin-top:0; }
-  @media (max-width:360px) { ha-card { padding:12px; } }
+  @container (max-width:360px) {
+    ha-card { padding:12px; }
+    h2 { font-size:17px; }
+    button.primary { padding:8px 10px; }
+    .pc-title { flex-basis:115px; }
+    .pc-title span { font-size:16px; }
+    dl div { padding:8px; }
+    .machine dd { font-size:14px; }
+  }
+  @media (forced-colors:active) {
+    button.primary, .actions button { border:1px solid ButtonText; }
+    .live::before { border:1px solid currentColor; }
+  }
 `;
 
 const modes = ["compact", "individual", "full"];
@@ -284,10 +318,18 @@ class PrivatePcEditor extends HTMLElement {
   }
 
   set hass(value) {
+    if (!value?.user?.id) {
+      this.ha = null;
+      this.generation++;
+      this.shadowRoot?.replaceChildren();
+      return;
+    }
     const changed = this.ha?.user.id !== value.user.id || this.ha?.connection !== value.connection
       || this.labels !== pcLabels(value);
     this.ha = value;
     this.labels = pcLabels(value);
+    const dark = value.themes?.darkMode;
+    this.setAttribute("data-theme", typeof dark === "boolean" ? (dark ? "dark" : "light") : "system");
     if (changed) this.render();
   }
 
@@ -366,6 +408,12 @@ class PrivatePcCard extends HTMLElement {
   }
 
   set hass(value) {
+    if (!value?.user?.id) {
+      this.ha = null;
+      this.filter = "";
+      this.reset();
+      return;
+    }
     const labels = pcLabels(value);
     if (this.ha?.user.id !== value.user.id) this.filter = "";
     if (this.labels !== labels || this.ha?.connection !== value.connection || this.ha?.user.id !== value.user.id ||
@@ -383,6 +431,7 @@ class PrivatePcCard extends HTMLElement {
     const dark = this.ha?.themes?.darkMode;
     const theme = typeof dark === "boolean" ? (dark ? "dark" : "light") : "system";
     if (this.brandHeading && this.brandTheme !== theme) {
+      this.setAttribute("data-theme", theme);
       this.brandHeading.setAttribute("data-theme", theme);
       this.brandTheme = theme;
     }
@@ -610,6 +659,24 @@ class PrivatePcCard extends HTMLElement {
     return sessions.find(s => s.id === select.value) || current;
   }
 
+  updateGroups(item, value) {
+    if (!item.groups) return;
+    const sessions = value.available ? value.media_sessions || [] : [];
+    const eligible = sessions.filter(s => s.group && s.toggle);
+    const playing = eligible.filter(s => s.state === "playing");
+    const resume = eligible.filter(s => s.state === "paused" && s.resumable);
+    item.groups.hidden = !resume.length && (sessions.length < 2 || !playing.length);
+    for (const [key, button] of item.groupButtons) {
+      const targets = key === "resume" ? resume : playing.filter(s => key === "all" || key === s.kind);
+      button.targets = targets.map(s => s.id);
+      button.hidden = !targets.length || (key !== "resume" && sessions.length < 2) ||
+        (key !== "all" && key !== "resume" && targets.length === playing.length);
+      button.disabled = button.blocked = !!value.command_pending || button.hidden;
+      const partial = key === "all" && sessions.some(s => s.state === "playing" && !(s.group && s.toggle));
+      button.textContent = (partial ? this.labels.compatibleOnly : this.labels.groupActions[key]) + " (" + targets.length + ")";
+    }
+  }
+
   formatTime(iso) {
     if (!iso || !Number.isFinite(Date.parse(iso))) return "";
     const options = { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit",
@@ -654,6 +721,7 @@ class PrivatePcCard extends HTMLElement {
     item.latest = value;
     if (item.timeline) this.updateTimeline(item, value);
     const target = this.updateSessions(item, value);
+    this.updateGroups(item, value);
     item.targetId = target?.id;
     item.expectedState = target?.state;
     const primary = value.media_sessions?.find(s => s.id === value.media_selected);
@@ -835,12 +903,28 @@ class PrivatePcCard extends HTMLElement {
         if (action === "lock" && !confirm(this.labels.confirmLock + "\n" + title)) return;
         const request = { device, action };
         if (action === "play_pause" && item.targetId) {
+          // Pin an automatic choice so the next click resumes the same player.
+          if (item.latest.media_sessions?.length > 1) item.playerSelect.value = item.targetId;
           request.session_id = item.targetId;
           request.expected_state = item.expectedState;
         }
         return this.call("request", request);
       });
       if (action === "play_pause") {
+        item.groups = this.node(body, "div");
+        item.groups.hidden = true;
+        const actions = this.node(item.groups, "div");
+        actions.className = controls.className;
+        item.groupButtons = new Map();
+        for (const [key, label] of Object.entries(this.labels.groupActions)) {
+          const group = this.button(actions, label, () => {
+            if (!group.targets?.length || group.blocked || item.groups.hidden) return;
+            return this.call("request", { device, action, session_ids: group.targets,
+              expected_state: key === "resume" ? "paused" : "playing" });
+          });
+          item.groupButtons.set(key, group);
+        }
+        this.node(item.groups, "small", this.labels.groupHint);
         item.toggle = button;
         item.feedback = this.node(body, "small");
         item.feedback.setAttribute("role", "status");

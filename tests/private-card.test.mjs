@@ -32,6 +32,38 @@ test("the bundled card registers once in the dashboard picker", async () => {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test("card and editor wait for identity and clear private data during reconnect", async () => {
+  for (const Type of [Card, elements.get("umbral-bridge-editor")]) {
+    const view = new Type();
+    let calls = 0;
+    const ha = { connection: {}, language: "es", callWS: async () => { calls++; return []; } };
+    try {
+      view.setConfig({ mode: "full" });
+      view.hass = { ...ha, user: null };
+      await flush();
+      assert.equal(calls, 0);
+      view.hass = { ...ha, user: { id: "owner" } };
+      await flush();
+      assert.ok(view.shadowRoot.children.length);
+      const before = calls;
+      view.hass = ha;
+      await flush();
+      assert.equal(view.shadowRoot.children.length, 0);
+      assert.equal(calls, before);
+      view.hass = { ...ha, user: { id: "other" } };
+      await flush();
+      assert.ok(view.shadowRoot.children.length);
+      if (Type === Card) {
+        assert.ok(calls > before);
+        assert.ok(!view.text().includes("owner"));
+      }
+    } finally {
+      if (Type === Card) view.reset();
+      else view.disconnectedCallback();
+    }
+  }
+});
+
 test("changing the dashboard theme keeps the card and pending pairing alive", async () => {
   const card = new Card();
   const ha = { connection: {}, user: { id: "owner" }, language: "es", callWS: async () => [] };
@@ -43,6 +75,7 @@ test("changing the dashboard theme keeps the card and pending pairing alive", as
     const pending = card.pairing = { code: "pending" };
     for (const darkMode of [true, false, true]) {
       card.hass = { ...ha, themes: { darkMode } };
+      assert.equal(card["data-theme"], darkMode ? "dark" : "light");
       assert.equal(heading["data-theme"], darkMode ? "dark" : "light");
       assert.equal(card.brandHeading, heading);
       assert.equal(card.pairing, pending);
@@ -113,6 +146,38 @@ test("local player selection survives reordering and clears on lock", async () =
     assert.ok(!item.playerSelect.text().includes("Song"));
     assert.ok(item.controls.hidden);
   } finally { card.reset(); }
+});
+
+test("group requests freeze IDs and never include a manually paused player", async () => {
+  const card = new Card(), sent = [];
+  const a = { id:"a", player:"VLC", kind:"video", state:"playing", toggle:true, group:true };
+  const b = { ...a, id:"b", player:"foobar2000", kind:"music" };
+  const pc = { available:true, rights:["play_pause"], media_selected:"a",
+    media_sessions:[a,b,{...b,id:"c",state:"paused"},{...a,id:"d",group:false}] };
+  try {
+    card.hass = { user:{id:"owner"}, connection:{}, language:"es",
+      callWS: async m => m.op==="list" ? ["pc"] : m.op==="read" ? pc : sent.push(m) };
+    await flush();
+    const item = card.fields.get("pc");
+    assert.equal(item.groups.hidden,false);
+    assert.equal(item.groupButtons.get("all").textContent,"Pausar compatibles (2)");
+    for (const [key, ids] of [["all",["a","b"]],["video",["a"]],["music",["b"]]]) {
+      await item.groupButtons.get(key).onclick();
+      assert.deepEqual(sent.at(-1).session_ids,ids);
+      assert.equal(sent.at(-1).expected_state,"playing");
+    }
+    await item.toggle.onclick();
+    a.state="paused"; a.resumable=true; pc.media_selected="b";
+    await card.refresh();
+    assert.equal(item.targetId,"a");
+    await item.groupButtons.get("resume").onclick();
+    assert.deepEqual(sent.at(-1).session_ids,["a"]);
+    assert.equal(sent.at(-1).expected_state,"paused");
+    pc.available=false;
+    await card.refresh();
+    assert.ok(item.groups.hidden);
+    assert.deepEqual(item.groupButtons.get("resume").targets,[]);
+  } finally {card.reset();}
 });
 
 test("music can play while the PC is idle without revealing a title", async () => {

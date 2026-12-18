@@ -5,7 +5,7 @@
 
 # UmbralBridge Integration
 
-Windows power status and private desktop sessions for Home Assistant. Preview 1.0.0-beta.1.
+Windows power status and private desktop sessions for Home Assistant. Preview 1.0.0-beta.2.
 
 See the [setup guide](PRIVATE_ACCESS.md). Add the UmbralBridge card with type `custom:umbral-bridge-card`.
 

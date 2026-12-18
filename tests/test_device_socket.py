@@ -142,7 +142,8 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
         self.access.devices = self.store.async_save.call_args.args[0]
         ws, reply = await self.connect(type="resume", credential=self.secret)
         self.assertEqual(reply, {"type": "device_ok", "device": self.device, "supports_rule_names": True,
-                                 "supports_media_status": True, "supports_playback": True, "supports_sessions": True})
+                                 "supports_media_status": True, "supports_playback": True, "supports_sessions": True,
+                                 "supports_groups": True})
 
         await ws.send_json(dict(self.report, can_toggle=False))
         self.assertTrue((await ws.receive_json())["success"])
@@ -216,6 +217,37 @@ class DeviceSocketTests(unittest.IsolatedAsyncioTestCase):
             del self.access.devices["unlinked"]
             await self.owner_call("remove_orphan", entity_id="sensor.old")
             registry.async_remove.assert_called_once_with("sensor.old")
+
+    async def test_group_filters_changed_players_and_never_resumes_an_unrelated_pause(self):
+        ws = await self.pair()
+        a = dict(id="a"*32, player="VLC", kind="video", state="playing", group=True,
+                 title="", toggle=True, use_window=False)
+        b = dict(a, id="b"*32, kind="music", player="foobar2000")
+        frame = dict(self.report, media_sessions=[a, b], media_selected=a["id"],
+                     media_state="playing", media_session_count=2)
+        await ws.send_json(frame)
+        self.assertTrue((await ws.receive_json())["success"])
+        ids = [a["id"], b["id"]]
+        self.access.grant("owner", self.device, "guest", ["play_pause"])
+        with self.assertRaises(PermissionError):
+            self.access.request("guest", self.device, "play_pause", expected="playing", session_ids=ids)
+        with self.assertRaises(PermissionError):
+            await self.owner_call("request", action="play_pause", session_ids=ids*2, expected_state="playing")
+        await self.owner_call("request", action="play_pause", session_ids=ids, expected_state="playing")
+        b["state"] = "paused"
+        await ws.send_json(dict(frame, id=2))
+        self.assertEqual((await ws.receive_json())["result"],
+                         dict(action="play_pause", session_ids=ids[:1], expected_state="playing"))
+        a.update(state="paused", resumable=True)
+        await ws.send_json(dict(frame, id=3))
+        await ws.receive_json()
+        with self.assertRaises(private.MediaUnavailable):
+            await self.owner_call("request", action="play_pause", session_ids=ids, expected_state="paused")
+        await self.owner_call("request", action="play_pause", session_ids=ids[:1], expected_state="paused")
+        await ws.send_json(dict(frame, id=4))
+        self.assertEqual((await ws.receive_json())["result"],
+                         dict(action="play_pause", session_ids=ids[:1], expected_state="paused"))
+        await ws.close()
 
     async def test_targeted_player_is_ephemeral_and_never_redirected(self):
         ws = await self.pair()

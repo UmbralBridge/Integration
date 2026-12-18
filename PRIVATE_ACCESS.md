@@ -57,6 +57,8 @@ In the Windows private form choose the idle threshold (default five minutes). Wi
 
 ### Automation permissions
 
+The owner can select an individual session or pause all compatible sessions, videos or music. The number on the button counts eligible targets. Resume group only includes sessions that Companion successfully paused through a group command and subsequently observed paused. Multiple pauses accumulate until playback resumes, the session disappears, the desktop locks or the connection resets. Playback that was already paused stays paused. New sessions cannot join an in-flight command. Group commands require a matching Companion and use private session IDs. Shared users and automations cannot send a target list.
+
 The private card checks media control availability separately from automation permissions. With a compatible Windows client, keep the player in the foreground if it does not register a Windows media session. Wait for a pending command to clear before trying again. Delivery to Windows does not guarantee that the player changed state.
 
 Windows can include a custom name with each live rule result. The private card displays the name only to users allowed to read that rule. The name disappears when the result expires or the PC locks. Automation attributes keep their numbered keys and contain only boolean results. Changing the name or condition preserves existing permissions.
