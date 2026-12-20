@@ -201,7 +201,7 @@ const privatePcStyles = `
       background-image:url("/api/brands/integration/umbral_bridge/dark_icon.png"); }
   }
   h3 { font-size:20px; }
-  header,.actions,.copy { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  header,.copy { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   header { justify-content:space-between; }
   section { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--edge); }
   button,input { font:inherit; border:1px solid var(--edge); color:inherit; border-radius:9px; }
@@ -231,7 +231,21 @@ const privatePcStyles = `
   dl div { padding:10px 12px; border-radius:10px; background:var(--tile); }
   dl .wide { grid-column:1/-1; }
   dd { margin:3px 0 0; font-weight:600; font-size:15px; }
-  .actions { margin:10px 0 14px; }
+  .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
+  .actions button { width:100%; min-width:0; min-height:max(42px,calc(2.6em + 14px));
+    padding:6px 8px; font-variant-numeric:tabular-nums; }
+  .actions button:only-child { grid-column:1/-1; }
+  .actions button:disabled { cursor:default; }
+  .actions button:disabled:hover { border-color:transparent; }
+  .media-groups .actions { margin-top:0; }
+  .media-chooser select { margin-bottom:10px; min-width:0; max-width:100%; }
+  @container (min-width:440px) {
+    .actions button { min-height:max(42px,calc(1.3em + 14px)); }
+    .media-groups button { min-height:max(48px,calc(2.6em + 14px)); }
+  }
+  @container (max-width:305px) {
+    .actions { grid-template-columns:minmax(0,1fr); }
+  }
   details { border-top:1px solid var(--edge); padding:0 0 4px; }
   details[open] { padding-bottom:14px; }
   summary { padding:12px 2px 8px; cursor:pointer; font-weight:500; }
@@ -485,6 +499,7 @@ class PrivatePcCard extends HTMLElement {
     const button = this.node(parent, "button", text);
     button.type = "button";
     button.onclick = async () => {
+      if (button.disabled || button.blocked) return;
       const generation = this.generation;
       button.disabled = true;
       try {
@@ -657,7 +672,8 @@ class PrivatePcCard extends HTMLElement {
       select.value = sessions.length > 1 && sessions.some(s => s.id === choice) ? choice : "";
       item.sessionSignature = signature;
     }
-    select.parentElement.hidden = sessions.length < 2;
+    select.parentElement.hidden = !item.toggle || !value.available || !Array.isArray(value.media_sessions);
+    select.disabled = sessions.length < 2;
     return sessions.find(s => s.id === select.value) || current;
   }
 
@@ -667,13 +683,13 @@ class PrivatePcCard extends HTMLElement {
     const eligible = sessions.filter(s => s.group && s.toggle);
     const playing = eligible.filter(s => s.state === "playing");
     const resume = eligible.filter(s => s.state === "paused" && s.resumable);
-    item.groups.hidden = !resume.length && (sessions.length < 2 || !playing.length);
+    item.groups.hidden = !resume.length && sessions.length < 2;
     for (const [key, button] of item.groupButtons) {
       const targets = key === "resume" ? resume : playing.filter(s => key === "all" || key === s.kind);
       button.targets = targets.map(s => s.id);
-      button.hidden = !targets.length || (key !== "resume" && sessions.length < 2) ||
-        (key !== "all" && key !== "resume" && targets.length === playing.length);
-      button.disabled = button.blocked = !!value.command_pending || button.hidden;
+      // Keep each command in its own slot even when all players are paused.
+      button.disabled = button.blocked = !!value.command_pending || item.groups.hidden || !targets.length ||
+        (key !== "resume" && sessions.length < 2);
       const partial = key === "all" && sessions.some(s => s.state === "playing" && !(s.group && s.toggle));
       button.textContent = (partial ? this.labels.compatibleOnly : this.labels.groupActions[key]) + " (" + targets.length + ")";
     }
@@ -871,7 +887,7 @@ class PrivatePcCard extends HTMLElement {
       summary.onclick = () => show(body.hidden);
     }
     const address = !value.physical && (value.grants || value.rights.includes("ip")) ? this.node(body, "small") : null;
-    const grid = this.node(body, "dl");
+    const grid = document.createElement("dl");
     const metrics = new Map();
     for (const key of ["power", "display", "disconnect_reason", "media_playing", "media_type", "media_counts_as_activity", "media_state", "media_player", "media_session_count", "window", "media", "rule_1", "rule_2", "rule_3", "rule_4"]) {
       if (!value.rights.includes(key)) continue;
@@ -881,6 +897,7 @@ class PrivatePcCard extends HTMLElement {
       metrics.set(key, this.node(entry, "dd"));
     }
     const chooser = this.node(body, "label", this.labels.sessionSelect);
+    chooser.className = "media-chooser";
     chooser.hidden = true;
     const playerSelect = this.node(chooser, "select");
     const controls = this.node(body, "div");
@@ -917,11 +934,13 @@ class PrivatePcCard extends HTMLElement {
       });
       if (action === "play_pause") {
         item.groups = this.node(body, "div");
+        item.groups.className = "media-groups";
         item.groups.hidden = true;
         const actions = this.node(item.groups, "div");
         actions.className = controls.className;
         item.groupButtons = new Map();
-        for (const [key, label] of Object.entries(this.labels.groupActions)) {
+        for (const key of ["all", "resume", "video", "music"]) {
+          const label = this.labels.groupActions[key];
           const group = this.button(actions, label, () => {
             if (!group.targets?.length || group.blocked || item.groups.hidden) return;
             return this.call("request", { device, action, session_ids: group.targets,
@@ -935,6 +954,8 @@ class PrivatePcCard extends HTMLElement {
         item.feedback.setAttribute("role", "status");
       }
     }
+    // Place variable-length media titles and metrics below the controls.
+    body.append(grid);
     if (!value.grants) return;
     const gear = this.node(header, "button", "⚙︎");
     gear.type = "button";

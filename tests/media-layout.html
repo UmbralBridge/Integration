@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>UmbralBridge media controls layout test</title>
+<style>body { margin:0; font:16px Arial,sans-serif }</style>
+<output id="result">Running</output>
+<script src="../custom_components/umbral_bridge/umbral-bridge-card.js"></script>
+<script>
+async function verify(width, language) {
+  const card = document.createElement("umbral-bridge-card");
+  card.style.width = width + "px";
+  document.body.append(card);
+  const a = { id:"a", player:"VLC", kind:"video", state:"playing", toggle:true, group:true };
+  const b = { ...a, id:"b", kind:"music" };
+  const pc = { available:true, rights:["play_pause","lock","media","window","media_player"],
+    media_selected:"a", media_sessions:[a,b] };
+  try {
+    card.hass = { user:{id:"owner"}, connection:{}, language,
+      callWS:async m => m.op === "list" ? ["pc"] : pc };
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const item = card.fields.get("pc");
+    function positions(includeGroups = true) {
+      return [...item.controls.children, ...(includeGroups ? item.groupButtons.values() : [])].map(button => {
+        const { x,y,width:w,height:h } = button.getBoundingClientRect();
+        if (!w || !h || x < 0 || x+w > width || button.scrollWidth > button.clientWidth ||
+            button.scrollHeight > button.clientHeight) throw Error("Clipping " + button.textContent);
+        return [x,y,w,h].join(",");
+      }).join(" / ");
+    }
+    const initial = positions();
+    const main = positions(false);
+    for (const state of ["partial","music","paused","pending","idle"]) {
+      pc.window = "A".repeat(250);
+      a.title = "A long movie name ".repeat(10);
+      b.group = state !== "partial";
+      a.state = state === "partial" ? "playing" : "paused";
+      b.state = state === "music" || state === "partial" ? "playing" : "paused";
+      a.resumable = a.state === "paused";
+      pc.media_selected = state === "music" ? "b" : "a";
+      pc.command_pending = state === "pending";
+      if (state === "idle") {
+        pc.media_sessions = [];
+        pc.can_toggle = false;
+        pc.media_state = "stopped";
+      }
+      card.updatePc("pc", pc);
+      const current = positions(state !== "idle");
+      if (current !== (state === "idle" ? main : initial)) throw Error([width, language, state, initial, current].join(" | "));
+    }
+  } finally { card.remove(); }
+}
+(async () => {
+  const result = document.querySelector("output");
+  try {
+    for (const lang of ["es","en"]) for (const width of [260,306,320,360,375,430,440,492,760])
+      await verify(width,lang);
+    result.textContent = "PASS";
+  } catch (error) { result.textContent = "FAIL " + error.message; }
+})();
+</script>

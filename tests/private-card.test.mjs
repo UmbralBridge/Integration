@@ -148,6 +148,44 @@ test("local player selection survives reordering and clears on lock", async () =
   } finally { card.reset(); }
 });
 
+test("media controls stay in their slots and inactive actions send no requests", async () => {
+  const card = new Card(), sent = [];
+  const a = { id:"a", player:"VLC", kind:"video", state:"playing", toggle:true, group:true };
+  const b = { ...a, id:"b", kind:"music" };
+  const pc = { available:true, rights:["play_pause","lock","window","media"],
+    media_selected:"a", media_sessions:[a,b] };
+  try {
+    card.hass = { user:{id:"owner"}, connection:{}, language:"es",
+      callWS:async m => m.op==="list" ? ["pc"] : m.op==="read" ? pc : sent.push(m) };
+    await flush();
+    const item = card.fields.get("pc");
+    const buttons = [...item.groupButtons.values()];
+    assert.deepEqual([...item.groupButtons.keys()], ["all","resume","video","music"]);
+    const [all,resume,video,music] = buttons;
+    assert.ok(resume.disabled);
+    await resume.onclick();
+    a.state = "paused";
+    a.resumable = true;
+    pc.media_selected = "b";
+    pc.window = "Title".repeat(40);
+    await card.refresh();
+    assert.ok(video.disabled && !music.disabled && !resume.disabled);
+    await video.onclick();
+    b.state = "paused";
+    await card.refresh();
+    assert.ok(all.disabled && music.disabled && !resume.disabled);
+    assert.ok(!item.groups.hidden);
+    assert.ok(buttons.every((btn,i) => !btn.hidden && btn.parentElement.children[i] === btn));
+    pc.command_pending = true;
+    await card.refresh();
+    assert.ok(buttons.every(btn => btn.disabled));
+    await resume.onclick();
+    await item.toggle.onclick();
+    assert.deepEqual(sent, []);
+    assert.equal(item.controls.children[1].textContent, "Bloquear el PC");
+  } finally { card.reset(); }
+});
+
 test("group requests freeze IDs and never include a manually paused player", async () => {
   const card = new Card(), sent = [];
   const a = { id:"a", player:"VLC", kind:"video", state:"playing", toggle:true, group:true };
