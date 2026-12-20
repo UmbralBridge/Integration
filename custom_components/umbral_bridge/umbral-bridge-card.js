@@ -26,6 +26,7 @@ const privatePcLabels = {
     result: "Result of rule",
     error: "Request denied or unavailable.",
     command_pending: "Waiting for the PC to collect the previous command.",
+    session_unavailable: "Control is unavailable for this session. Check player permissions in Companion.",
     media_unavailable: "No media control available. Bring the player to the foreground on the PC.",
     activity: {"active":"Active","playing":"Playing","held":"In use (manual)","grace":"Recent playback","idle":"Idle","locked":"Locked","unknown":"Unknown","offline":"Offline","suspending":"Suspending","resuming":"Resuming","shutting_down":"Shutting down or restarting"},
     publish: "Share activity with Home Assistant",
@@ -110,6 +111,7 @@ const privatePcLabels = {
     result: "Resultado de la regla",
     error: "Solicitud denegada o no disponible.",
     command_pending: "El PC aún no ha recibido la orden anterior.",
+    session_unavailable: "Control no disponible para esta sesión. Revisa los permisos del reproductor en Companion.",
     media_unavailable: "Control multimedia no disponible. Pon el reproductor en primer plano en el PC.",
     activity: {"active":"Activo","playing":"Reproduciendo","held":"En uso (manual)","grace":"Reproducción reciente","idle":"Inactivo","locked":"Bloqueado","unknown":"Desconocido","offline":"Sin conexión","suspending":"Entrando en suspensión","resuming":"Reanudando","shutting_down":"Apagando o reiniciando"},
     publish: "Compartir actividad con Home Assistant",
@@ -747,9 +749,12 @@ class PrivatePcCard extends HTMLElement {
     const { toggle, feedback } = this.fields.get(device);
     if (toggle) {
       toggle.textContent = target ? (target.state === "playing" ? this.labels.pauseMedia : this.labels.resumeMedia) : this.labels.play_pause;
-      const reason = (target?.toggle ?? value.can_toggle) === false ? "media_unavailable" : value.command_pending ? "command_pending" : "";
+      const unavailable = (target?.toggle ?? value.can_toggle) === false;
+      const reason = value.command_pending ? "command_pending" :
+        unavailable ? (target ? "session_unavailable" : "media_unavailable") : "";
       toggle.disabled = toggle.blocked = !!reason;
-      feedback.hidden = !reason || !value.available;
+      feedback.hidden = !reason || !value.available ||
+        (reason === "media_unavailable" && value.media_state === "stopped");
       feedback.textContent = reason ? this.labels[reason] : "";
     }
   }
