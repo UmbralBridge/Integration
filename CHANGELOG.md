@@ -1,5 +1,10 @@
 # UmbralBridge Integration
 
+## 1.0.0-rc.1
+
+- Keep playback and lock controls above changing titles. Group actions retain their positions and show how many players are eligible.
+- Disable unavailable actions, suppress idle warnings and clarify session permissions.
+
 ## 1.0.0-beta.2
 
 - Light and dark dashboard palettes follow the Home Assistant theme.

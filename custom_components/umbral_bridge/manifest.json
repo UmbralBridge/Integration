@@ -21,5 +21,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/UmbralBridge/Integration/issues",
   "loggers": ["custom_components.umbral_bridge"],
-  "version": "1.0.0-beta.2"
+  "version": "1.0.0-rc.1"
 }
