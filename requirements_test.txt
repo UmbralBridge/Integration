@@ -7,3 +7,7 @@ aiohasupervisor==0.11.0
 
 # Match the frontend manifest shipped by the Home Assistant version above.
 home-assistant-frontend==20261125.4
+
+# The HA 2026.12.0 test fixture patches habluetooth.util.recover_adapter.
+# habluetooth 10 removed that symbol. Keep the version tested with RC.1.
+habluetooth==9.0.0
