@@ -1,5 +1,12 @@
 # UmbralBridge Integration
 
+## 1.0.0
+
+- First stable release of the Private PCs dashboard card and Home Assistant integration.
+- Track power and uptime separately from personal sessions, share selected permissions and control compatible media players.
+- Update RC.1 through HACS and restart Home Assistant. Existing UmbralBridge pairings are retained.
+- Added illustrated setup guides in [English](docs/manual.md) and [Spanish](docs/manual.es.md).
+
 ## 1.0.0-rc.1
 
 - Keep playback and lock controls above changing titles. Group actions retain their positions and show how many players are eligible.

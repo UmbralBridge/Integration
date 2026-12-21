@@ -1,16 +1,16 @@
 # UmbralBridge setup
 
-Use Home Assistant 2026.6 or newer. Back up your configuration, install custom_components/umbral_bridge from this project and restart Home Assistant. Pair the PC and sessions again. Recreate the dashboard card and review automation targets.
+Use Home Assistant 2026.6 or newer. Back up your configuration, install custom_components/umbral_bridge from this project and restart Home Assistant. When updating UmbralBridge, keep existing pairings and the dashboard card. When migrating from HASS.Agent, pair again, recreate the card and review automation targets.
 
 ## Setup
 
 1. Restart Home Assistant and add **UmbralBridge** under Devices & services. An existing empty `umbral_bridge:` YAML section can also load the private channel. Use a single setup method.
 2. Reload the browser after setup. Add **UmbralBridge · Private PCs** from the dashboard card picker or add a manual card with `type: custom:umbral-bridge-card`. The integration registers the module automatically. The card configuration contains no credentials. If old controls persist, reload the page without cache and check for an obsolete manual dashboard resource.
-3. Sign in with your usual Home Assistant account and choose **Pair my session**. Use **Copy** or select the code manually. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Save and connect on startup** for persistent pairing. No Home Assistant account token is needed.
+3. Sign in with your usual Home Assistant account and choose **Pair my session**. Use **Copy** or select the code manually. Enter the HTTPS origin and your own one-time code in Windows within two minutes. Select **Remember and reconnect at startup** for persistent pairing. No Home Assistant account token is needed.
 4. Use the same account to manage the PC. **Unpair** revokes the credential, including on the next report of an open connection. Without a saved credential, unpair the previous entry and generate a new code after stopping the session. A new pairing creates a new device ID. Review any automations that reference the old sensor.
 5. Ask the recipient for the user ID shown on their own card. Under **Manage access**, enter that ID, select the complete set of permissions and choose **Replace permissions**. **Revoke all** removes that account's access. **Unpair** removes the PC and all grants.
 
-## Optional machine service (experimental)
+## Optional machine service
 
 Install this integration before running the matching Windows installer. A Home Assistant administrator authorizes a new machine once under **Private PCs → Administration → Pair physical PC**. Over HTTPS, choose **Copy for Windows Setup** and paste into the first field of the Windows dialog. Check the address before confirming. If clipboard access is unavailable, enter the physical PC code and HTTPS address separately. The single-use code expires after two minutes. The machine works before Windows sign-in and requires no personal pairing. Credentials from HASS.Agent cannot be reused.
 
